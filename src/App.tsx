@@ -4,6 +4,7 @@ import { partLabel, tr, useLang } from './lib/i18n'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Archive } from './components/Archive'
 import { DayStory } from './components/DayStory'
+import { ManageEntries } from './components/ManageEntries'
 import { pulseField } from './components/Field'
 import { Cosmos } from './components/Cosmos'
 import { Intro, INTRO_OUT } from './components/Intro'
@@ -120,9 +121,13 @@ export default function App() {
   useLang()
   const { w, h } = useViewport()
   const reduce = useReducedMotion()
-  const today = dateKey()
+  const [clock, setClock] = useState(() => new Date())
+  const today = dateKey(clock)
+  const nowMinutes = clock.getHours() * 60 + clock.getMinutes()
   const { sky, updateDay: persistDay, saveFailed } = useSky()
-  const [viewDate, setViewDate] = useState(today)
+  const [archivedDate, setArchivedDate] = useState<string | null>(null)
+  const viewDate = archivedDate ?? today
+  const previousToday = useRef(today)
   const [text, setText] = useState('')
   const drafts = useRef(new Map<string, string>())
   const [error, setError] = useState<string | null>(null)
@@ -132,6 +137,7 @@ export default function App() {
   const readingTrigger = useRef<HTMLButtonElement>(null)
   const submitting = useRef(false)
   const [archiveOpen, setArchiveOpen] = useState(false)
+  const [manageDate, setManageDate] = useState<string | null>(null)
   const [sound, setSound] = useState(() => {
     try { return localStorage.getItem('nebo-dnya.sound') !== 'off' }
     catch { return true }
@@ -149,9 +155,11 @@ export default function App() {
   const ready = phase === 'ready'
   const [arrived, setArrived] = useState(false)
   const place = useMemo(() => guessPlace(), [])
-  const [nowMinutes, setNowMinutes] = useState(() => new Date().getHours() * 60 + new Date().getMinutes())
   const inputRef = useRef<HTMLInputElement>(null)
   const nameRef = useRef<HTMLInputElement>(null)
+  const topRef = useRef<HTMLElement>(null)
+  const bottomPanelRef = useRef<HTMLElement>(null)
+  const [skyControls, setSkyControls] = useState<{ headerBottom: number; dockTop: number }>()
 
   const day: Day = sky[viewDate] ?? emptyDay(viewDate)
   const isToday = viewDate === today
@@ -160,6 +168,25 @@ export default function App() {
   const touring = tour !== null
   const reading = readingId !== null && count > 0
   const activeReadingId = reading ? (day.entries.find(entry => entry.id === readingId) ?? ordered[0]).id : null
+
+  useLayoutEffect(() => {
+    const top = topRef.current
+    const bottom = bottomPanelRef.current
+    if (!ready || w > 640 || !top || !bottom) return
+
+    const measure = () => {
+      const headerBottom = top.offsetHeight
+      const dockTop = bottom.offsetTop
+      setSkyControls(current => current?.headerBottom === headerBottom && current.dockTop === dockTop
+        ? current
+        : { headerBottom, dockTop })
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(top)
+    observer.observe(bottom)
+    return () => observer.disconnect()
+  }, [ready, w, h, reading])
 
   useEffect(() => {
     if (saveFailed) setToast(tr('Хранилище недоступно. Записи останутся только до закрытия вкладки.', 'Сақтау орны қолжетімсіз. Жазбалар бет жабылғанша ғана сақталады.', 'Storage is unavailable. Entries will last only until you close the tab.'))
@@ -171,9 +198,39 @@ export default function App() {
   }, [sound])
 
   useEffect(() => {
-    const t = setInterval(() => setNowMinutes(new Date().getHours() * 60 + new Date().getMinutes()), 15000)
-    return () => clearInterval(t)
+    let timer: number | undefined
+    function syncClock() {
+      window.clearTimeout(timer)
+      const now = new Date()
+      setClock(now)
+      timer = window.setTimeout(syncClock, 60_000 - now.getSeconds() * 1000 - now.getMilliseconds())
+    }
+    syncClock()
+    window.addEventListener('focus', syncClock)
+    document.addEventListener('visibilitychange', syncClock)
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener('focus', syncClock)
+      document.removeEventListener('visibilitychange', syncClock)
+    }
   }, [])
+
+  const resetDayActions = useCallback((entryId?: string) => {
+    setSelectedId(entryId ?? null)
+    setManageDate(null)
+    setReadingId(null)
+    setNaming(false)
+    setTour(null)
+    setReveal(false)
+    setError(null)
+    setLaunch(null)
+  }, [])
+
+  useLayoutEffect(() => {
+    const dayChanged = previousToday.current !== today
+    previousToday.current = today
+    if (dayChanged && archivedDate === null) resetDayActions()
+  }, [today, archivedDate, resetDayActions])
 
   useEffect(() => {
     if (!launch) return
@@ -204,9 +261,13 @@ export default function App() {
     [persistDay, viewDate],
   )
 
+  function deleteEntries(ids: ReadonlySet<string>) {
+    return updateDay(d => ({ ...d, entries: d.entries.filter(entry => !ids.has(entry.id)) }))
+  }
+
   // Предпросмотр: куда встанет звезда, пока человек печатает
   const trimmed = text.trim()
-  const parsed = useMemo(() => (trimmed && !reading ? parseTime(trimmed) : null), [trimmed, reading])
+  const parsed = useMemo(() => (trimmed && !reading ? parseTime(trimmed, clock) : null), [trimmed, reading, clock])
 
   const layoutEntries = useMemo(() => {
     const base = day.entries.map((e) => ({ id: e.id, text: e.text, minutes: e.minutes }))
@@ -214,23 +275,22 @@ export default function App() {
     return base
   }, [day.entries, parsed, trimmed])
 
-  const positions = useMemo(() => layoutStars(layoutEntries, w, h), [layoutEntries, w, h])
+  const bounds = useMemo(() => skyBounds(w, h, w <= 640 && ready ? skyControls : undefined), [w, h, ready, skyControls])
+  const positions = useMemo(() => layoutStars(layoutEntries, w, h, undefined, bounds), [layoutEntries, w, h, bounds])
   const ghost = parsed ? positions.get(GHOST_ID) ?? null : null
-  const bounds = skyBounds(w, h)
 
   // Вчерашнее небо проступает, пока сегодняшнее пустое
   const yesterday = sky[shiftKey(today, -1)]
   const echo = useMemo(() => {
     if (!isToday || count || !yesterday?.entries.length) return null
-    return { day: yesterday, positions: layoutStars(yesterday.entries, w, h) }
-  }, [isToday, count, yesterday, w, h])
+    return { day: yesterday, positions: layoutStars(yesterday.entries, w, h, undefined, bounds) }
+  }, [isToday, count, yesterday, w, h, bounds])
 
   const heightUnit = useCallback(
     (y: number) => {
-      const b = skyBounds(w, h)
-      return 1 - (y - b.top) / (b.bottom - b.top)
+      return 1 - (y - bounds.top) / (bounds.bottom - bounds.top)
     },
-    [w, h],
+    [bounds],
   )
 
   /** Вернуться в космос и посмотреть перелёт к своему городу заново */
@@ -267,16 +327,20 @@ export default function App() {
       inputRef.current?.focus()
       return
     }
-    if (count >= MAX_STARS) {
+    const now = new Date()
+    const currentDate = dateKey(now)
+    const date = archivedDate ?? currentDate
+    if (currentDate !== today) setClock(now)
+    if ((sky[date]?.entries.length ?? 0) >= MAX_STARS) {
       setError(tr(`На одном небе помещается ${MAX_STARS} звезды. Погаси одну, чтобы зажечь новую.`, `Бір аспанға ${MAX_STARS} жұлдыз сыяды. Жаңасын жағу үшін біреуін сөндір.`, `One sky holds ${MAX_STARS} stars. Put one out to light a new one.`))
       shakeComposer()
       return
     }
-    const entry: Entry = { id: newId(), text: trimmed.slice(0, MAX_TEXT), minutes: parsed!.minutes, createdAt: Date.now() }
+    const entry: Entry = { id: newId(), text: trimmed.slice(0, MAX_TEXT), minutes: parseTime(trimmed, now).minutes, createdAt: now.getTime() }
     const p = ghost
     submitting.current = true
     try {
-      const added = await updateDay((d) => ({ ...d, place: d.place ?? place, entries: [...d.entries, entry] }))
+      const added = await persistDay(date, (d) => ({ ...d, place: d.place ?? place, entries: [...d.entries, entry] }))
       if (!added) {
         setError(tr(`В этом небе уже ${MAX_STARS} звезды. Текст остался в поле ввода.`, `Бұл аспанда ${MAX_STARS} жұлдыз бар. Мәтін енгізу жолағында қалды.`, `This sky already has ${MAX_STARS} stars. Your text is still in the field.`))
         shakeComposer()
@@ -374,14 +438,8 @@ export default function App() {
       else drafts.current.delete(viewDate)
       setText(drafts.current.get(date) ?? '')
     }
-    setViewDate(date)
-    setSelectedId(entryId ?? null)
-    setReadingId(null)
-    setNaming(false)
-    setTour(null)
-    setReveal(false)
-    setError(null)
-    setLaunch(null)
+    setArchivedDate(date === today ? null : date)
+    resetDayActions(entryId)
   }
 
   function closeReading() {
@@ -433,6 +491,7 @@ export default function App() {
           day={day}
           width={w}
           height={h}
+          bounds={bounds}
           positions={positions}
           selectedId={selectedId}
           readingId={activeReadingId}
@@ -479,7 +538,7 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      <header className="top">
+      <header className="top" ref={topRef}>
         <div className="title-block">
           <p className="date">
             <span className="brand">{tr('Небо твоего дня', 'Күніңнің аспаны', 'Sky of your day')}</span>
@@ -515,12 +574,13 @@ export default function App() {
         </div>
         <nav className="tools" aria-label={tr('Действия', 'Әрекеттер', 'Actions')} inert={focus || archiveOpen}>
           {!isToday && (
-            <button className="btn btn-ghost" onClick={() => openDay(today)}>
-              {tr('К сегодняшнему небу', 'Бүгінгі аспанға', 'Back to today’s sky')}
+            <button className="btn btn-ghost compact-tool" onClick={() => openDay(today)} aria-label={tr('К сегодняшнему небу', 'Бүгінгі аспанға', 'Back to today’s sky')}>
+              <svg className="compact-tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 6-6 6 6 6m-6-6h12" /></svg>
+              <span className="compact-tool-label">{tr('К сегодняшнему небу', 'Бүгінгі аспанға', 'Back to today’s sky')}</span>
             </button>
           )}
           <LangSwitch />
-          <button className="btn btn-ghost btn-earth" onClick={replayFlight} title={tr('Посмотреть перелёт от галактики к твоему городу заново', 'Галактикадан қалаңа дейінгі ұшуды қайта көру', 'Watch the flight from the galaxy to your city again')}>
+          <button className="btn btn-ghost btn-earth" onClick={replayFlight} aria-label={place.name} title={tr('Посмотреть перелёт от галактики к твоему городу заново', 'Галактикадан қалаңа дейінгі ұшуды қайта көру', 'Watch the flight from the galaxy to your city again')}>
             <MiniEarth place={place} />
             <span>{place.name}</span>
           </button>
@@ -552,11 +612,12 @@ export default function App() {
               </motion.svg>
             </AnimatePresence>
           </button>
-          <button className="btn btn-ghost btn-swap" onClick={exportCard} disabled={!count}>
+          <button className="btn btn-ghost btn-swap compact-tool" onClick={exportCard} disabled={!count} aria-label={cardSaved ? tr('Открытка сохранена', 'Ашықхат сақталды', 'Postcard saved') : tr('Открытка', 'Ашықхат', 'Postcard')}>
+            <svg className="compact-tool-icon" viewBox="0 0 24 24" aria-hidden="true">{cardSaved ? <path d="m5 12 4 4 10-9" /> : <path d="M4 6.5h16v11H4zM5 16l4-4 3 3 3-4 4 5m-3.5-6h.01" />}</svg>
             <AnimatePresence mode="popLayout" initial={false}>
               <motion.span
                 key={cardSaved ? 'saved' : 'idle'}
-                className="swap-label"
+                className="swap-label compact-tool-label"
                 initial={{ y: 4, opacity: 0, filter: 'blur(3px)' }}
                 animate={{ y: 0, opacity: 1, filter: 'blur(0px)' }}
                 exit={{ y: -4, opacity: 0, filter: 'blur(3px)' }}
@@ -585,8 +646,9 @@ export default function App() {
               </motion.span>
             </AnimatePresence>
           </button>
-          <button className="btn btn-ghost" onClick={() => setArchiveOpen(true)}>
-            {tr('Мои ночи', 'Түндерім', 'My nights')}
+          <button className="btn btn-ghost compact-tool" onClick={() => setArchiveOpen(true)} aria-label={tr('Мои ночи', 'Түндерім', 'My nights')}>
+            <svg className="compact-tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h14v10H5zM4 5h16v4H4zm6 8h4" /></svg>
+            <span className="compact-tool-label">{tr('Мои ночи', 'Түндерім', 'My nights')}</span>
           </button>
         </nav>
       </header>
@@ -640,22 +702,19 @@ export default function App() {
               pulseField(selectedPoint.x, selectedPoint.y, 0.8)
             }}
             onDelete={() => {
-              updateDay((d) => ({
-                ...d,
-                entries: d.entries.filter((e) => e.id !== selected.id),
-                brightestId: d.brightestId === selected.id ? null : d.brightestId,
-              }))
+              deleteEntries(new Set([selected.id]))
               setSelectedId(null)
             }}
             onChangeTime={(m) => updateDay((d) => ({ ...d, entries: d.entries.map((e) => (e.id === selected.id ? { ...e, minutes: m } : e)) }))}
+            onChangeText={(text) => updateDay((d) => ({ ...d, entries: d.entries.map((e) => (e.id === selected.id ? { ...e, text } : e)) }))}
           />
         )}
       </AnimatePresence>
 
       {activeReadingId ? (
-        <DayStory day={day} activeId={activeReadingId} onSelect={setReadingId} onClose={closeReading} />
+        <DayStory day={day} activeId={activeReadingId} panel={bottomPanelRef} onSelect={setReadingId} onClose={closeReading} />
       ) : (
-      <section className="dock">
+      <section className="dock" ref={bottomPanelRef}>
         {naming ? (
           <motion.form className="name-form" onSubmit={saveName} initial={{ opacity: 0, y: 12, filter: 'blur(4px)' }} animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }} transition={{ duration: 0.3, ease: 'easeOut' }}>
             <label htmlFor="name" className="name-label">
@@ -695,6 +754,13 @@ export default function App() {
                     setReadingId(ordered[0].id)
                   }}>
                     {tr('Читать день', 'Күнді оқу', 'Read the day')}
+                  </button>
+                  <button className="btn btn-ghost compact-tool" aria-label={tr('Управлять записями', 'Жазбаларды басқару', 'Manage entries')} onClick={() => {
+                    setSelectedId(null)
+                    setManageDate(viewDate)
+                  }}>
+                    <svg className="compact-tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 7h9m-9 5h9m-9 5h9M5 6l1 1 2-2m-3 6 1 1 2-2m-3 6 1 1 2-2" /></svg>
+                    <span className="compact-tool-label">{tr('Управлять записями', 'Жазбаларды басқару', 'Manage entries')}</span>
                   </button>
                 </div>
               )}
@@ -762,6 +828,16 @@ export default function App() {
         </div>
       </aside>
         </>
+      )}
+
+      {manageDate === viewDate && (
+        <ManageEntries
+          key={viewDate}
+          entries={ordered}
+          dateLabel={humanDate(viewDate, today)}
+          onClose={() => setManageDate(date => date === viewDate ? null : date)}
+          onDelete={deleteEntries}
+        />
       )}
 
       <AnimatePresence>

@@ -96,7 +96,7 @@ export function Intro({ date, place, count, onOpen }: Props) {
       </h1>
 
       <motion.p className="intro-lede intro-fade" variants={soft} custom={2}>
-        {tr('Запиши день одной строкой. Каждая запись станет звездой, а день сложится в созвездие со своей мелодией.', 'Күніңді бір жолмен жаз. Әр жазба жұлдызға, ал күн өз әуені бар шоқжұлдызға айналады.', 'Write your day in one line. Each entry becomes a star, and the day becomes a constellation with its own melody.')}
+        {tr('Запиши момент дня — он станет звездой. Из звёзд сложится созвездие со своей мелодией.', 'Күніңнің бір сәтін жазып қой — ол жұлдызға айналады. Жұлдыздардан өз әуені бар шоқжұлдыз құралады.', 'Write down a moment from your day and it will become a star. The stars form a constellation with its own melody.')}
       </motion.p>
 
       <motion.div className="intro-go intro-fade" variants={soft} custom={3}>

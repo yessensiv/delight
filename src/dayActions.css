@@ -40,6 +40,34 @@
   padding-inline: 16px;
 }
 
+@media (max-width: 640px) {
+  .after-row.day-playback-actions {
+    flex-wrap: nowrap;
+    gap: 7px;
+    margin-bottom: 10px;
+  }
+
+  .day-playback-actions > .btn {
+    min-width: 0;
+    height: 42px;
+    padding-inline: clamp(7px, 2.6vw, 13px);
+    font-size: 13px;
+    line-height: 1.18;
+    white-space: normal;
+  }
+
+  .day-playback-actions .btn-connect {
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--now) 24%, transparent);
+  }
+
+  .day-playback-actions .compact-tool {
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 42px;
+    padding: 0;
+  }
+}
+
 @media (min-width: 1240px) and (max-width: 1379px) {
   .legend > div:nth-child(2) {
     display: none;

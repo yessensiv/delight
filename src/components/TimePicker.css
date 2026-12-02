@@ -1,0 +1,108 @@
+.time-field {
+  position: relative;
+  display: inline-flex;
+}
+
+.time-field > button {
+  cursor: pointer;
+  font: inherit;
+  letter-spacing: .02em;
+}
+
+.time-field > button svg {
+  flex: none;
+}
+
+.time-popup {
+  --time-popup-accent: color-mix(in srgb, var(--c, #9c8cff) 50%, #e3dcff);
+  --time-popup-border: color-mix(in srgb, var(--time-popup-accent) 32%, #282536);
+  position: absolute;
+  z-index: 2;
+  top: var(--time-popup-top, calc(100% + 8px));
+  left: var(--time-popup-left, 0px);
+  width: min(248px, calc(100vw - 16px));
+  padding: 11px;
+  border: 1px solid var(--time-popup-border);
+  border-radius: 18px;
+  background:
+    radial-gradient(ellipse at top right, color-mix(in srgb, var(--time-popup-accent) 15%, transparent), transparent 75%),
+    #15141e;
+  color: #f3f0fb;
+  box-shadow: 0 16px 40px #000a, inset 0 1px 0 #ffffff14;
+}
+
+.time-popup__controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 52px;
+  gap: 8px;
+}
+
+.time-popup input {
+  width: 100%;
+  min-height: 52px;
+  padding: 0 8px;
+  border: 1px solid #ffffff24;
+  border-radius: 11px;
+  background: #0b0a136b;
+  box-shadow: inset 0 1px 4px #0005;
+  color: inherit;
+  text-align: center;
+  font: 600 26px/1 ui-monospace, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .075em;
+  caret-color: var(--time-popup-accent);
+}
+
+.time-popup input:focus {
+  border-color: var(--time-popup-accent);
+  outline: none;
+}
+
+.star-card .time-popup input::selection {
+  background: color-mix(in srgb, var(--time-popup-accent) 34%, #15141e);
+  color: #fff;
+}
+
+.time-popup input[aria-invalid='true'] {
+  border-color: #fda8aa;
+}
+
+.time-popup__controls button {
+  display: grid;
+  place-items: center;
+  min-height: 52px;
+  padding: 0;
+  border: 1px solid #ffffff38;
+  border-radius: 11px;
+  background: linear-gradient(155deg, color-mix(in srgb, var(--time-popup-accent) 75%, white), var(--time-popup-accent));
+  box-shadow: inset 0 1px 0 #ffffff46, 0 3px 10px color-mix(in srgb, var(--time-popup-accent) 18%, transparent);
+  color: #171322;
+  cursor: pointer;
+}
+
+.time-popup__controls button:hover {
+  background: color-mix(in srgb, var(--time-popup-accent) 65%, white);
+}
+
+.time-popup__controls button:active {
+  box-shadow: inset 0 2px 5px #17132236;
+}
+
+.time-popup__controls button:focus-visible {
+  outline: 2px solid var(--time-popup-accent);
+  outline-offset: 3px;
+}
+
+.time-popup__hint {
+  min-height: 17px;
+  margin: 9px 0 0;
+  padding-inline: 3px;
+  color: #c6bed3;
+  font-size: 12px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+
+.time-popup__hint[role='alert'] {
+  color: #fda8aa;
+}

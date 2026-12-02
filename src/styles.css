@@ -906,7 +906,61 @@ input {
   height: 40px;
 }
 
+.star-card-message {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 6px;
+}
+
+.star-card .star-card-edit {
+  width: 34px;
+  height: 34px;
+  margin-top: 8px;
+  color: var(--ink);
+}
+
+.is-tray .star-card-edit {
+  width: 44px;
+  height: 44px;
+  margin-top: 3px;
+}
+
+.star-card-editor {
+  margin-top: 12px;
+}
+
+.star-card-editor textarea {
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  resize: none;
+  border: 1px solid color-mix(in srgb, var(--c) 46%, #303036);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .045);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.star-card-editor textarea:focus {
+  border-color: var(--c);
+  outline: none;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--c) 22%, transparent);
+}
+
+.star-card-editor .star-card-actions {
+  justify-content: flex-end;
+}
+
+.star-card-editor-error {
+  margin: 8px 2px 0;
+  color: #ff9f96;
+  font-size: 13px;
+}
 .star-card-text {
+  white-space: pre-wrap;
   margin: 14px 4px 14px;
   font-size: 22px;
   font-weight: 500;
@@ -944,7 +998,7 @@ input {
   margin: 0;
 }
 
-.time-field input,
+.time-field > button,
 .pill {
   display: inline-flex;
   align-items: center;
@@ -962,13 +1016,12 @@ input {
   font-variant-numeric: tabular-nums;
 }
 
-.time-field input {
+.time-field > button {
   cursor: pointer;
-  color-scheme: dark;
   transition: background-color 0.15s ease-out;
 }
 
-.time-field input:hover {
+.time-field > button:hover {
   background: #2e2e2e;
 }
 
@@ -1468,7 +1521,7 @@ input {
 
 .ghost-label,
 .tour-time,
-.time-field input,
+.time-field > button,
 .pill {
   background: var(--c, var(--now));
   color: var(--black);
@@ -1478,11 +1531,7 @@ input {
   color: rgba(10, 10, 10, 0.64);
 }
 
-.time-field input {
-  color-scheme: light;
-}
-
-.time-field input:hover {
+.time-field > button:hover {
   background: color-mix(in srgb, var(--c, var(--now)) 80%, white);
 }
 
@@ -1526,31 +1575,60 @@ input {
   background: rgba(255, 255, 255, 0.28);
 }
 
+.compact-tool-icon {
+  display: none;
+}
+
 /* ───────── Мобильные ───────── */
 
 @media (max-width: 640px) {
   .top {
     flex-direction: column-reverse;
-    gap: 8px;
+    gap: 12px;
+    padding-inline: 12px;
   }
 
   .tools {
+    --tool-size: clamp(28px, 10.2vw, 42px);
     align-self: flex-end;
-    padding: 5px;
+    flex-wrap: nowrap;
+    gap: 4px;
+    max-width: 100%;
+    padding: 4px;
   }
 
-  .tools .btn {
-    padding: 0 12px;
-    height: 36px;
+  .tools .btn,
+  .tools .icon-btn,
+  .tools .lang button {
+    display: inline-grid;
+    place-items: center;
+    width: var(--tool-size);
+    min-width: 0;
+    height: var(--tool-size);
+    padding: 0;
   }
 
-  .tools .icon-btn {
-    width: 36px;
-    height: 36px;
+  .tools .lang {
+    padding: 0;
   }
 
-  .btn-swap {
-    min-width: 104px;
+  .compact-tool .compact-tool-label {
+    display: none;
+  }
+
+  .compact-tool-icon {
+    display: block;
+    width: 19px;
+    height: 19px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.55;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .sky .hair {
+    display: none;
   }
 
   .title-block {

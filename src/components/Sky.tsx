@@ -1,7 +1,7 @@
 import { motion, useMotionValue, useReducedMotion } from 'motion/react'
 import { tr } from '../lib/i18n'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { constellationOrder, skyBounds, timeToUnit, type Point } from '../lib/layout'
+import { AXIS_OFFSET, constellationOrder, timeToUnit, type Bounds, type Point } from '../lib/layout'
 import { formatMinutes } from '../lib/parseTime'
 import { DAY_GRADIENT, dayColor, HOUR_TICKS, starPath, starRadius } from '../lib/skyArt'
 import type { Day, Entry } from '../lib/storage'
@@ -20,6 +20,7 @@ interface Props {
   day: Day
   width: number
   height: number
+  bounds: Bounds
   positions: Map<string, Point>
   selectedId: string | null
   readingId?: string | null
@@ -112,12 +113,11 @@ function nearestFreeLabel(p: Point, w: number, h: number, width: number, top: nu
   return best
 }
 
-function arrangeLabels(entries: Entry[], positions: Map<string, Point>, brightestId: string | null, width: number, height: number, activeId: string | null) {
+function arrangeLabels(entries: Entry[], positions: Map<string, Point>, brightestId: string | null, width: number, { top, bottom }: Bounds, activeId: string | null) {
   const labels = new Map<string, Preview>()
   const sparse = entries.length <= (width < 600 ? 3 : 6)
   if (!sparse && !activeId) return labels
 
-  const { top, bottom } = skyBounds(width, height)
   const occupied: LabelBox[] = []
   for (const entry of entries) {
     const p = positions.get(entry.id)
@@ -172,11 +172,12 @@ function arrangeLabels(entries: Entry[], positions: Map<string, Point>, brightes
   return labels
 }
 
-export function Sky({ day, width, height, positions, selectedId, readingId = null, onSelect, ghost, ghostMinutes, nowMinutes, echo, launch, tourStep, finale, ring, bare, onDragTime }: Props) {
+export function Sky({ day, width, height, bounds: b, positions, selectedId, readingId = null, onSelect, ghost, ghostMinutes, nowMinutes, echo, launch, tourStep, finale, ring, bare, onDragTime }: Props) {
   const reduce = useReducedMotion()
-  const b = skyBounds(width, height)
   const ordered = useMemo(() => constellationOrder(day.entries), [day.entries])
-  const horizonY = b.bottom + 34
+  const horizonY = b.bottom + AXIS_OFFSET
+  const gridTop = b.top - (width <= 640 ? 16 : 28)
+  const nowX = nowMinutes === null ? null : Math.round(b.left + timeToUnit(nowMinutes) * (b.right - b.left)) + 0.5
   const touring = tourStep >= 0
 
   // Курсор двигает пиксельное поле и ведёт визир времени (только мышь)
@@ -190,8 +191,8 @@ export function Sky({ day, width, height, positions, selectedId, readingId = nul
   const [focusId, setFocusId] = useState<string | null>(null)
   const suppressLabels = bare || touring || !!readingId || !!selectedId || !!dragId || !!ghost
   const labels = useMemo(() => suppressLabels ? null :
-    arrangeLabels(ordered, positions, day.brightestId, width, height, hoverId ?? focusId),
-    [suppressLabels, ordered, positions, day.brightestId, width, height, hoverId, focusId])
+    arrangeLabels(ordered, positions, day.brightestId, width, b, hoverId ?? focusId),
+    [suppressLabels, ordered, positions, day.brightestId, width, b, hoverId, focusId])
   const hair = useRef<SVGGElement>(null)
   const hairText = useRef<SVGTextElement>(null)
   useEffect(() => {
@@ -201,7 +202,7 @@ export function Sky({ day, width, height, positions, selectedId, readingId = nul
       py.set(e.clientY)
       const g = hair.current
       if (!g) return
-      const inside = e.clientX >= b.left && e.clientX <= b.right && e.clientY < horizonY
+      const inside = e.clientX >= b.left && e.clientX <= b.right && e.clientY >= gridTop && e.clientY < horizonY
       g.style.opacity = inside ? '1' : '0'
       if (!inside) return
       const u = (e.clientX - b.left) / (b.right - b.left)
@@ -211,7 +212,7 @@ export function Sky({ day, width, height, positions, selectedId, readingId = nul
     }
     window.addEventListener('pointermove', on)
     return () => window.removeEventListener('pointermove', on)
-  }, [px, py, b.left, b.right, horizonY])
+  }, [px, py, b.left, b.right, gridTop, horizonY])
 
   const segments = useMemo(() => {
     const out: Array<{ key: string; d: string; k: number }> = []
@@ -264,7 +265,7 @@ export function Sky({ day, width, height, positions, selectedId, readingId = nul
             const x = Math.round(b.left + unit * (b.right - b.left)) + 0.5
             return (
               <g key={h} transform={`translate(${x} 0)`}>
-                <line className={major ? 'hour-line is-major' : 'hour-line'} y1={b.top - 28} y2={horizonY - 4} />
+                <line className={major ? 'hour-line is-major' : 'hour-line'} y1={gridTop} y2={horizonY - 4} />
                 <rect className="hour-tick" x={-0.5} y={horizonY - 6} width={1} height={11} />
                 <text x={7} y={horizonY - 8}>
                   {String(h).padStart(2, '0')}
@@ -275,18 +276,18 @@ export function Sky({ day, width, height, positions, selectedId, readingId = nul
           })}
         </g>
 
-        {nowMinutes !== null && (
-          <g className="now" transform={`translate(${Math.round(b.left + timeToUnit(nowMinutes) * (b.right - b.left)) + 0.5} ${horizonY})`} aria-hidden>
+        {nowMinutes !== null && nowX !== null && (
+          <g className="now" transform={`translate(${nowX} ${horizonY})`} aria-hidden>
             <line y1={-16} y2={0} />
             <path d="M-4 9L0 3L4 9Z" />
-            <text y={22} textAnchor="middle">
+            <text x={width <= 640 ? Math.max(48, Math.min(width - 48, nowX)) - nowX : 0} y={22} textAnchor="middle">
               {tr('сейчас', 'қазір', 'now')} {formatMinutes(nowMinutes)}
             </text>
           </g>
         )}
 
         <g ref={hair} className="hair" style={{ opacity: 0 }} aria-hidden>
-          <line y1={b.top - 28} y2={horizonY} />
+          <line y1={gridTop} y2={horizonY} />
           <rect x={-3} y={horizonY - 2.5} width={6} height={6} />
           <text ref={hairText} y={b.top - 36} textAnchor="middle" />
         </g>

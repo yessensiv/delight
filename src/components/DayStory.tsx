@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type CSSProperties } from 'react'
+import { useEffect, useMemo, type CSSProperties, type RefObject } from 'react'
 import { partLabel, tr, useLang } from '../lib/i18n'
 import { constellationOrder } from '../lib/layout'
 import { formatMinutes } from '../lib/parseTime'
@@ -9,13 +9,13 @@ import './DayStory.css'
 interface DayStoryProps {
   day: Day
   activeId: string
+  panel: RefObject<HTMLElement | null>
   onSelect: (id: string) => void
   onClose: () => void
 }
 
-export function DayStory({ day, activeId, onSelect, onClose }: DayStoryProps) {
+export function DayStory({ day, activeId, panel, onSelect, onClose }: DayStoryProps) {
   useLang()
-  const panel = useRef<HTMLElement>(null)
   const entries = useMemo(() => constellationOrder(day.entries), [day.entries])
   const index = Math.max(0, entries.findIndex(entry => entry.id === activeId))
   const entry = entries[index]
@@ -26,7 +26,7 @@ export function DayStory({ day, activeId, onSelect, onClose }: DayStoryProps) {
     return () => {
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true })
     }
-  }, [])
+  }, [panel])
 
   useEffect(() => {
     function handleKey(event: KeyboardEvent) {
@@ -46,7 +46,7 @@ export function DayStory({ day, activeId, onSelect, onClose }: DayStoryProps) {
     }
     window.addEventListener('keydown', handleKey)
     return () => window.removeEventListener('keydown', handleKey)
-  }, [entries, index, onSelect, onClose])
+  }, [entries, index, onSelect, onClose, panel])
 
   if (!entry) return null
   const time = formatMinutes(entry.minutes)

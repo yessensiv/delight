@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { layoutStars, MIN_DISTANCE, skyBounds, timeToUnit, type LayoutInput } from './layout'
+import { AXIS_OFFSET, layoutStars, MIN_DISTANCE, skyBounds, timeToUnit, type LayoutInput } from './layout'
 
 const minPairDistance = (pts: { x: number; y: number }[]) => {
   let min = Infinity
@@ -70,6 +70,15 @@ describe('layoutStars', () => {
       DESKTOP.h,
     )
     expect(pts.get('m')!.x).toBeLessThan(pts.get('e')!.x)
+  })
+})
+
+describe('skyBounds', () => {
+  it('reserves space for the measured header and dock', () => {
+    const bounds = skyBounds(320, 568, { headerBottom: 156, dockTop: 366 })
+    expect(bounds.top).toBeGreaterThan(156)
+    expect(bounds.bottom).toBeGreaterThan(bounds.top)
+    expect(bounds.bottom + AXIS_OFFSET).toBeLessThanOrEqual(366 - 32)
   })
 })
 

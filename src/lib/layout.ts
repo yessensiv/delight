@@ -41,13 +41,19 @@ export function timeToUnit(minutes: number): number {
   return m / 1439
 }
 
-export function skyBounds(width: number, height: number): Bounds {
+export const AXIS_OFFSET = 34
+
+export function skyBounds(width: number, height: number, controls?: { headerBottom: number; dockTop: number }): Bounds {
   const padX = Math.max(28, Math.min(72, width * 0.06))
+  const top = Math.max(132, height * 0.18)
+  const bottom = controls
+    ? Math.max(1, controls.dockTop - AXIS_OFFSET - 32)
+    : Math.min(height * 0.74, height - 244)
   return {
     left: Math.round(padX),
     right: Math.round(width - padX),
-    top: Math.round(Math.max(132, height * 0.18)),
-    bottom: Math.round(Math.min(height * 0.74, height - 244)),
+    top: Math.round(controls ? Math.min(Math.max(top, controls.headerBottom + 26), bottom - 1) : top),
+    bottom: Math.round(bottom),
   }
 }
 
@@ -67,8 +73,8 @@ export function layoutStars(
   width: number,
   height: number,
   minDistance = MIN_DISTANCE,
+  b = skyBounds(width, height),
 ): Map<string, Point> {
-  const b = skyBounds(width, height)
   // Стабильный порядок: по времени, затем по id — результат не зависит от порядка входа.
   const sorted = [...entries].sort((a, z) => a.minutes - z.minutes || (a.id < z.id ? -1 : a.id > z.id ? 1 : 0))
   const pts = sorted.map((e) => basePoint(e, b))
