@@ -1,0 +1,32 @@
+.sky-preview {
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.sky-preview span {
+  display: block;
+  overflow: hidden;
+  padding: 0 2px;
+  color: #f4f1e8;
+  font: 500 13px/23px var(--sans);
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 4px #000, 0 0 6px #000;
+  white-space: nowrap;
+}
+
+.sky-preview-leader {
+  pointer-events: none;
+  stroke: #e8e3d8;
+  stroke-dasharray: 2 4;
+  stroke-opacity: 0.45;
+}
+
+.sky.is-reading .lines {
+  opacity: 0.25;
+}
+
+@media (max-width: 599px) {
+  .sky-preview span {
+    font-size: 12px;
+  }
+}

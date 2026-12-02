@@ -1,0 +1,47 @@
+.day-heading-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.day-heading-line h1 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.day-heading-edit {
+  display: grid;
+  place-items: center;
+  flex: 0 0 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #bdbdc2;
+  cursor: pointer;
+}
+
+.day-heading-edit:hover,
+.day-heading-edit:focus-visible {
+  background: #242429;
+  color: white;
+}
+
+.after-row.day-playback-actions {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.day-playback-actions .btn-connect {
+  height: 42px;
+  margin: 0;
+  padding-inline: 16px;
+}
+
+@media (min-width: 1240px) and (max-width: 1379px) {
+  .legend > div:nth-child(2) {
+    display: none;
+  }
+}
