@@ -2,7 +2,7 @@ import { LANGS } from './i18n'
 import { constellationOrder } from './layout'
 import { formatMinutes } from './parseTime'
 import { placeName } from './place'
-import { humanDate, type Day, type Entry } from './storage'
+import { entryLabel, humanDate, type Day, type Entry } from './storage'
 
 export interface ArchiveMatch {
   day: Day
@@ -32,7 +32,7 @@ export function searchArchive(days: Day[], query: string): ArchiveMatch[] {
     const remaining = words.filter((word) => !containsTerm(metadata, word))
     const entries = day.entries.filter((entry) => {
       if (!remaining.length) return true
-      const content = normalize(entry.text + ' ' + formatMinutes(entry.minutes))
+      const content = normalize(entryLabel(entry) + ' ' + formatMinutes(entry.minutes))
       return remaining.every((word) => containsTerm(content, word))
     })
     if (entries.length) matches.push({ day, entries: constellationOrder(entries) })

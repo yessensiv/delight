@@ -1,7 +1,8 @@
 import { motion } from 'motion/react'
-import { getLang, intlDate, tr, useLang } from '../lib/i18n'
+import { getLang, intlDate, tr, useLang, type Lang } from '../lib/i18n'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { searchArchive } from '../lib/archiveSearch'
+import { ArchiveCalendar } from './ArchiveCalendar'
 import { createEarth, project, subsolar } from '../lib/globe'
 import { constellationOrder, layoutStars, skyBounds } from '../lib/layout'
 import { formatMinutes } from '../lib/parseTime'
@@ -9,7 +10,7 @@ import { placeName } from '../lib/place'
 import { dayColor, starRadius } from '../lib/skyArt'
 import { paintMilkyWay, paintStar } from '../lib/skyPaint'
 import { loadSpace } from '../lib/space'
-import { humanDate, keyToDate, plural, starsLabel, type Day, type Sky } from '../lib/storage'
+import { entryLabel, humanDate, keyToDate, plural, starsLabel, type Day, type Sky } from '../lib/storage'
 import './archiveSearch.css'
 
 // Миниатюра раскладывается на условном экране и показывает только область неба
@@ -24,7 +25,7 @@ const CW = 600
 const CH = Math.round((CW * VH) / VW)
 
 /** Миниатюра ночи: тот же Млечный Путь и те же светящиеся звёзды, что на большом небе. */
-function MiniSky({ day }: { day: Day }) {
+export function MiniSky({ day }: { day: Day }) {
   const ref = useRef<HTMLCanvasElement>(null)
   const [photo, setPhoto] = useState<HTMLImageElement | null>(null)
 
@@ -145,6 +146,30 @@ function MiniGlobe({ days }: { days: Day[] }) {
   )
 }
 
+function ArchiveDayCard({ day, current, lang, onOpen, calendar = false }: {
+  day: Day
+  current: boolean
+  lang: Lang
+  onOpen: (element: Element) => void
+  calendar?: boolean
+}) {
+  return (
+    <button
+      type="button"
+      className={`archive-item${calendar ? ' archive-calendar-day-card' : current ? ' is-current' : ''}`}
+      onClick={event => onOpen(event.currentTarget.querySelector('.mini-sky') ?? event.currentTarget)}
+    >
+      <MiniSky day={day} />
+      <span className="archive-name">{day.name || tr('Без имени', 'Атаусыз', 'Unnamed', lang)}</span>
+      <span className="archive-meta">
+        {humanDate(day.date)}, {starsLabel(day.entries.length, lang)}
+        {day.place && `, ${placeName(day.place.name, lang)}`}
+      </span>
+      {calendar && <span className="archive-calendar-open">{tr('Открыть небо', 'Аспанды ашу', 'Open sky', lang)} <span aria-hidden="true">↗</span></span>}
+    </button>
+  )
+}
+
 const dayCount = (n: number) => tr(`${n} ${plural(n, 'день', 'дня', 'дней')}`, `${n} күн`, `${n} ${n === 1 ? 'day' : 'days'}`)
 const ruDate = new Intl.DateTimeFormat('ru', { day: 'numeric', month: 'long', year: 'numeric' })
 const fullDate = { format: (d: Date) => (getLang() === 'ru' ? ruDate.format(d) : intlDate(d, getLang(), false, true)) }
@@ -161,6 +186,11 @@ export function Archive({ sky, current, onOpen, onClose }: Props) {
   const days = useMemo(() => Object.values(sky)
     .filter((d) => d.entries.length)
     .sort((a, z) => z.date.localeCompare(a.date)), [sky])
+  const [view, setView] = useState<'list' | 'calendar'>('list')
+  const [calendarDate, setCalendarDate] = useState(current)
+  const selectedDay = sky[calendarDate]?.entries.length
+    ? sky[calendarDate]
+    : days.find(day => day.date.startsWith(calendarDate.slice(0, 7)))
   const [query, setQuery] = useState('')
   const searching = Boolean(query.trim())
   const results = useMemo(() => searchArchive(days, query), [days, query])
@@ -204,7 +234,7 @@ export function Archive({ sky, current, onOpen, onClose }: Props) {
         aria-label={tr('Мои ночи', 'Түндерім', 'My nights')}
         onKeyDown={(event) => {
           if (event.key !== 'Tab') return
-          const stops = event.currentTarget.querySelectorAll<HTMLElement>('button, input')
+          const stops = event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled)')
           const first = stops[0]
           const last = stops[stops.length - 1]
           if (event.shiftKey && document.activeElement === first) {
@@ -228,60 +258,72 @@ export function Archive({ sky, current, onOpen, onClose }: Props) {
             </svg>
           </button>
         </header>
-        {days.length === 0 ? (
-          <p className="archive-empty">{tr('Здесь будут твои прошлые дни. Зажги первую звезду, и небо сохранится само.', 'Мұнда өткен күндерің тұрады. Алғашқы жұлдызды жақ, аспан өзі сақталады.', 'Your past days will live here. Light the first star and the sky saves itself.')}</p>
-        ) : (
-          <>
-            <div className="archive-search-field">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden>
-                <circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" strokeLinecap="round" />
-              </svg>
-              <input ref={searchField} type="search" aria-label={tr('Поиск по архиву', 'Мұрағаттан іздеу', 'Search the archive')} placeholder={tr('Слово, дата, город или время', 'Сөз, күн, қала немесе уақыт', 'Word, date, city or time')} value={query} onChange={(e) => setQuery(e.target.value)} />
-              {query && <button type="button" aria-label={tr('Очистить поиск', 'Іздеуді тазалау', 'Clear search')} onClick={clearSearch}>
-                <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden><path d="m3 3 8 8m0-8-8 8" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
-              </button>}
-            </div>
-            <p className="archive-search-status" role="status">{searching && (count ? `${tr(`${count} ${plural(count, 'запись', 'записи', 'записей')}`, `${count} жазба`, `${count} ${count === 1 ? 'entry' : 'entries'}`)} · ${dayCount(results.length)}` : tr('Записей не найдено', 'Жазба табылмады', 'No entries found'))}</p>
-            {searching ? (
-              <div className="archive-search-results">
-                {count === 0 && <p className="archive-empty">{tr('Попробуй другое слово или дату.', 'Басқа сөз немесе күнді байқап көр.', 'Try another word or date.')}</p>}
-                {results.map(({ day, entries }) => (
-                  <section key={day.date} aria-labelledby={`match-${day.date}`}>
-                    <h3 id={`match-${day.date}`}>{day.name || tr('Без имени', 'Атаусыз', 'Unnamed')}</h3>
-                    <p className="archive-search-date"><time dateTime={day.date}>{fullDate.format(keyToDate(day.date))}</time>{day.place && ` · ${placeName(day.place.name, lang)}`}</p>
-                    <ul>
-                      {entries.map((entry) => (
-                        <li key={entry.id}>
-                          <button type="button" onClick={(event) => openAt(day.date, event.currentTarget, entry.id)}>
-                            <time className="archive-search-time" style={{ borderColor: dayColor(entry.minutes) }}>{formatMinutes(entry.minutes)}</time>
-                            <span>{entry.text}</span>
-                            <span className="archive-search-arrow" aria-hidden>↗</span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                ))}
-              </div>
-            ) : (
-              <>
-                <MiniGlobe days={days} />
-                <ul className="archive-list">
-                  {days.map((d) => (
-                    <li key={d.date}>
-                      <button className={`archive-item${d.date === current ? ' is-current' : ''}`} onClick={(ev) => openAt(d.date, ev.currentTarget.querySelector('.mini-sky') ?? ev.currentTarget)}>
-                        <MiniSky day={d} />
-                        <span className="archive-name">{d.name || tr('Без имени', 'Атаусыз', 'Unnamed')}</span>
-                        <span className="archive-meta">
-                          {humanDate(d.date)}, {starsLabel(d.entries.length)}
-                          {d.place && `, ${placeName(d.place.name, lang)}`}
-                        </span>
+        {days.length > 0 && (
+          <div className="archive-search-field">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden>
+              <circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" strokeLinecap="round" />
+            </svg>
+            <input ref={searchField} type="search" aria-label={tr('Поиск по архиву', 'Мұрағаттан іздеу', 'Search the archive')} placeholder={tr('Слово, дата, город или время', 'Сөз, күн, қала немесе уақыт', 'Word, date, city or time')} value={query} onChange={(e) => setQuery(e.target.value)} />
+            {query && <button type="button" aria-label={tr('Очистить поиск', 'Іздеуді тазалау', 'Clear search')} onClick={clearSearch}>
+              <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden><path d="m3 3 8 8m0-8-8 8" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
+            </button>}
+          </div>
+        )}
+        {!searching && (
+          <div className="archive-view-switch" role="group" aria-label={tr('Вид архива', 'Мұрағат көрінісі', 'Archive view')}>
+            <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')}>{tr('Список', 'Тізім', 'List')}</button>
+            <button type="button" aria-pressed={view === 'calendar'} onClick={() => setView('calendar')}>{tr('Календарь', 'Күнтізбе', 'Calendar')}</button>
+          </div>
+        )}
+        <p className="archive-search-status" role="status">{searching && (count ? `${tr(`${count} ${plural(count, 'запись', 'записи', 'записей')}`, `${count} жазба`, `${count} ${count === 1 ? 'entry' : 'entries'}`)} · ${dayCount(results.length)}` : tr('Записей не найдено', 'Жазба табылмады', 'No entries found'))}</p>
+        {searching ? (
+          <div className="archive-search-results">
+            {count === 0 && <p className="archive-empty">{tr('Попробуй другое слово или дату.', 'Басқа сөз немесе күнді байқап көр.', 'Try another word or date.')}</p>}
+            {results.map(({ day, entries }) => (
+              <section key={day.date} aria-labelledby={`match-${day.date}`}>
+                <h3 id={`match-${day.date}`}>{day.name || tr('Без имени', 'Атаусыз', 'Unnamed')}</h3>
+                <p className="archive-search-date"><time dateTime={day.date}>{fullDate.format(keyToDate(day.date))}</time>{day.place && ` · ${placeName(day.place.name, lang)}`}</p>
+                <ul>
+                  {entries.map((entry) => (
+                    <li key={entry.id}>
+                      <button type="button" onClick={(event) => openAt(day.date, event.currentTarget, entry.id)}>
+                        <time className="archive-search-time" style={{ borderColor: dayColor(entry.minutes) }}>{formatMinutes(entry.minutes)}</time>
+                        <span className="entry-excerpt">{entryLabel(entry)}</span>
+                        <span className="archive-search-arrow" aria-hidden>↗</span>
                       </button>
                     </li>
                   ))}
                 </ul>
-              </>
+              </section>
+            ))}
+          </div>
+        ) : view === 'calendar' ? (
+          <>
+            <ArchiveCalendar date={calendarDate} selected={selectedDay?.date} sky={sky} lang={lang} onChange={setCalendarDate} />
+            {selectedDay ? (
+              <ArchiveDayCard
+                day={selectedDay}
+                current={selectedDay.date === current}
+                lang={lang}
+                onOpen={element => openAt(selectedDay.date, element)}
+                calendar
+              />
+            ) : (
+              <p className="archive-empty">{tr('В этом месяце пока нет записей.', 'Бұл айда әзірге жазба жоқ.', 'No entries this month yet.')}</p>
             )}
+          </>
+        ) : days.length === 0 ? (
+          <p className="archive-empty">{tr('Здесь будут твои прошлые дни. Зажги первую звезду, и небо сохранится само.', 'Мұнда өткен күндерің тұрады. Алғашқы жұлдызды жақ, аспан өзі сақталады.', 'Your past days will live here. Light the first star and the sky saves itself.')}</p>
+        ) : (
+          <>
+            <MiniGlobe days={days} />
+            <ul className="archive-list">
+              {days.map(day => (
+                <li key={day.date}>
+                  <ArchiveDayCard day={day} current={day.date === current} lang={lang} onOpen={element => openAt(day.date, element)} />
+                </li>
+              ))}
+            </ul>
           </>
         )}
       </motion.aside>

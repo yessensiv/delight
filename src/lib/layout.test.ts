@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AXIS_OFFSET, layoutStars, MIN_DISTANCE, skyBounds, timeToUnit, type LayoutInput } from './layout'
+import { AXIS_OFFSET, constellationOrder, layoutStars, MIN_DISTANCE, skyBounds, timeToUnit, type LayoutInput } from './layout'
 
 const minPairDistance = (pts: { x: number; y: number }[]) => {
   let min = Infinity
@@ -86,5 +86,23 @@ describe('timeToUnit', () => {
   it('день начинается в 05:00 и ночь после полуночи остаётся справа', () => {
     expect(timeToUnit(5 * 60)).toBe(0)
     expect(timeToUnit(1 * 60)).toBeGreaterThan(timeToUnit(23 * 60))
+  })
+})
+
+describe('constellationOrder', () => {
+  it('ведёт по звёздам от начала шкалы дня и заканчивает записями после полуночи', () => {
+    const entries: LayoutInput[] = [
+      { id: 'after-midnight', text: 'Полночь', minutes: 17 },
+      { id: 'second-morning', text: 'Утро', minutes: 525 },
+      { id: 'evening', text: 'Вечер', minutes: 1360 },
+      { id: 'first-morning', text: 'Утро', minutes: 525 },
+      { id: 'before-dawn', text: 'Перед рассветом', minutes: 299 },
+      { id: 'day-start', text: 'Начало дня', minutes: 300 },
+    ]
+
+    expect(constellationOrder(entries).map(entry => entry.id)).toEqual([
+      'day-start', 'first-morning', 'second-morning', 'evening', 'after-midnight', 'before-dawn',
+    ])
+    expect(entries[0].id).toBe('after-midnight')
   })
 })

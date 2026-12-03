@@ -119,7 +119,10 @@ export function layoutStars(
   return out
 }
 
-/** Порядок соединения звёзд: хронологический. */
+/** Порядок соединения звёзд по оси дня, с 05:00 до 04:59. */
 export function constellationOrder<T extends LayoutInput>(entries: T[]): T[] {
-  return [...entries].sort((a, z) => a.minutes - z.minutes || (a.id < z.id ? -1 : 1))
+  return [...entries].sort((a, z) => {
+    const byTime = timeToUnit(a.minutes) - timeToUnit(z.minutes)
+    return byTime || (a.id < z.id ? -1 : a.id > z.id ? 1 : 0)
+  })
 }
