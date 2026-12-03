@@ -4,6 +4,7 @@ import { partLabel, tr, useLang } from './lib/i18n'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Archive } from './components/Archive'
 import { DayStory } from './components/DayStory'
+import { DayExport } from './components/DayExport'
 import { ManageEntries } from './components/ManageEntries'
 import { PhotoPicker } from './components/MemoryPhoto'
 import { pulseField } from './components/Field'
@@ -14,7 +15,6 @@ import { MiniEarth } from './components/MiniEarth'
 import { FLIGHT, Sky, TRAVEL } from './components/Sky'
 import { StarCard } from './components/StarCard'
 import { chime, playMelody } from './lib/audio'
-import { downloadCard } from './lib/exportCard'
 import { constellationOrder, layoutStars, skyBounds } from './lib/layout'
 import { discardUnusedPhotos, saveMemoryPhoto } from './lib/memoryPhotos'
 import { formatMinutes, parseTime } from './lib/parseTime'
@@ -156,6 +156,7 @@ export default function App() {
   const [nameDraft, setNameDraft] = useState('')
   const [toast, setToast] = useState<string | null>(null)
   const [cardSaved, setCardSaved] = useState(false)
+  const [exportDay, setExportDay] = useState<Day | null>(null)
   const [launch, setLaunch] = useState<{ id: string; from: { x: number; y: number } } | null>(null)
   const [origin, setOrigin] = useState<{ left: number; top: number; width: number } | null>(null)
   // intro — перелёт к Земле и приветствие; opening — камера ныряет в город; ready — небо и интерфейс
@@ -546,15 +547,6 @@ export default function App() {
 
   const ghostLabel = ghost ? { x: ghost.x > w - 170 ? ghost.x - 20 - 128 : ghost.x + 20, y: ghost.y - 15 } : null
 
-  async function exportCard() {
-    try {
-      await downloadCard(day)
-      setCardSaved(true)
-    } catch {
-      setToast(tr('Не получилось собрать открытку. Попробуй ещё раз.', 'Ашықхат жасалмады. Қайталап көр.', 'Could not make the postcard. Try again.'))
-    }
-  }
-
   return (
     <main className="app" data-focus={focus || undefined} data-tour={touring || undefined} style={{ '--now': dayColor(nowMinutes) } as React.CSSProperties}>
       <motion.div
@@ -690,7 +682,7 @@ export default function App() {
               </motion.svg>
             </AnimatePresence>
           </button>
-          <button className="btn btn-ghost btn-swap compact-tool" onClick={exportCard} disabled={!count} aria-label={cardSaved ? tr('Открытка сохранена', 'Ашықхат сақталды', 'Postcard saved') : tr('Открытка', 'Ашықхат', 'Postcard')}>
+          <button className="btn btn-ghost btn-swap compact-tool" onClick={() => setExportDay(day)} aria-haspopup="dialog" disabled={!count} aria-label={cardSaved ? tr('Файл скачан', 'Файл жүктелді', 'File downloaded') : tr('Открытка', 'Ашықхат', 'Postcard')}>
             <svg className="compact-tool-icon" viewBox="0 0 24 24" aria-hidden="true">{cardSaved ? <path d="m5 12 4 4 10-9" /> : <path d="M4 6.5h16v11H4zM5 16l4-4 3 3 3-4 4 5m-3.5-6h.01" />}</svg>
             <AnimatePresence mode="popLayout" initial={false}>
               <motion.span
@@ -941,6 +933,13 @@ export default function App() {
           </motion.div>
         )}
       </AnimatePresence>
+      {exportDay && (
+        <DayExport
+          day={exportDay}
+          onClose={() => setExportDay(null)}
+          onDownload={() => { setExportDay(null); setCardSaved(true) }}
+        />
+      )}
     </main>
   )
 }

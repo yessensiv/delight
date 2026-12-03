@@ -1,0 +1,144 @@
+.day-export {
+  width: min(456px, calc(100% - 28px));
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  padding: 19px;
+  overflow-y: auto;
+  border: 1px solid #ffffff26;
+  border-radius: 19px;
+  background: #151517;
+  color: #f4f4f4;
+  box-shadow: 0 24px 80px #000a;
+}
+
+.day-export::backdrop {
+  background: #030306bc;
+  backdrop-filter: blur(6px);
+}
+
+.day-export-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 15px;
+}
+
+.day-export-heading h2 {
+  margin: 0;
+  font-size: clamp(21px, 5vw, 26px);
+  font-weight: 600;
+  letter-spacing: -.035em;
+}
+
+.day-export-preview {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid #ffffff24;
+  border-radius: 11px;
+  background: #050505;
+}
+
+.day-export-preview .mini-sky {
+  display: block;
+  width: 100%;
+  border-radius: 0;
+}
+
+.day-export-caption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 9px 12px 11px;
+  border-top: 1px solid #ffffff0b;
+  color: #d1d1d4;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.day-export-caption span {
+  color: #aaaab0;
+}
+
+.day-export-formats {
+  display: grid;
+  gap: 8px;
+  margin-top: 15px;
+}
+
+.day-export-option {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  min-height: 66px;
+  padding: 9px 10px 9px 13px;
+  border: 1px solid #ffffff23;
+  border-radius: 10px;
+  background: #1c1c1e;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color .16s, border-color .16s;
+}
+
+.day-export-option:enabled:hover {
+  border-color: #ffffff58;
+  background: #2a2a2d;
+}
+
+.day-export-option:disabled {
+  opacity: .65;
+  cursor: wait;
+}
+
+.day-export-copy strong {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.day-export-kind {
+  opacity: .76;
+  font-size: 10px;
+  letter-spacing: .04em;
+}
+
+.day-export-copy small {
+  display: block;
+  margin-top: 3px;
+  color: #bfbac0;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.day-export-arrow {
+  display: grid;
+  width: 35px;
+  height: 35px;
+  place-items: center;
+  border: 1px solid #ffffff1c;
+  border-radius: 8px;
+}
+
+.day-export-status {
+  margin: 10px 0 0;
+  color: #d0d0d4;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.day-export-status.is-error {
+  color: #ffb7ae;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .day-export-option {
+    transition: none;
+  }
+}

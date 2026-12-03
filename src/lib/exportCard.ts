@@ -3,13 +3,14 @@
 // Горизонт Земли на открытке работает шкалой суток: он окрашен цветами дня слева направо.
 
 import { tr } from './i18n'
+import { wrapExportText } from './jpegPdf'
 import { placeName } from './place'
 import { constellationOrder, layoutStars, skyBounds } from './layout'
 import { formatMinutes } from './parseTime'
 import { DAY_GRADIENT, dayColor, fieldParticles, HOUR_TICKS, nebula, starRadius } from './skyArt'
 import { paintEarthLimb, paintMilkyWay, paintStar, soften } from './skyPaint'
 import { loadSpace } from './space'
-import { humanDate, starsLabel, type Day } from './storage'
+import { entryLabel, humanDate, starsLabel, type Day } from './storage'
 
 const W = 1080
 const H = 1350
@@ -25,17 +26,23 @@ const limbY = (x: number) => LIMB.cy - Math.sqrt(LIMB.R * LIMB.R - (x - LIMB.cx)
 
 function fit(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
   if (ctx.measureText(text).width <= maxWidth) return text
-  let t = text
-  while (t.length > 1 && ctx.measureText(t + '…').width > maxWidth) t = t.slice(0, -1)
-  return t.trimEnd() + '…'
+  const characters = Array.from(text)
+  let low = 0
+  let high = characters.length
+  while (low < high) {
+    const middle = Math.ceil((low + high) / 2)
+    const candidate = characters.slice(0, middle).join('').trimEnd() + '…'
+    if (ctx.measureText(candidate).width <= maxWidth) low = middle
+    else high = middle - 1
+  }
+  return characters.slice(0, low).join('').trimEnd() + '…'
 }
-
 function tracking(ctx: CanvasRenderingContext2D, px: number) {
   // letterSpacing есть не во всех браузерах; без него открытка просто чуть шире набрана
   ;(ctx as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = `${px}px`
 }
 
-export async function renderCard(day: Day): Promise<Blob> {
+export async function renderCardCanvas(day: Day, includeSummaries = true): Promise<HTMLCanvasElement> {
   await document.fonts.ready
   // Без снимка открытка всё равно соберётся: вместо Млечного Пути будет туманность
   const photo = await loadSpace().then(
@@ -174,41 +181,71 @@ export async function renderCard(day: Day): Promise<Blob> {
   // Имя дня и записи: прямо на ночной стороне Земли, без плашки
   const ix = 80
   const iw = W - ix * 2
-  const name = day.name || tr('Созвездие без имени', 'Атаусыз шоқжұлдыз', 'Unnamed constellation')
-  let size = 84
-  ctx.fillStyle = '#fff'
-  do {
-    ctx.font = `500 ${size}px ${FONT}`
-    tracking(ctx, -size * 0.04)
-    size -= 4
-  } while (ctx.measureText(name).width > iw && size > 40)
-  ctx.fillText(fit(ctx, name, iw), ix - 3, LIMB_Y + 152)
+  const name = day.name?.replace(/\s+/gu, ' ').trim() || tr('Созвездие без имени', 'Атаусыз шоқжұлдыз', 'Unnamed constellation')
+  if (includeSummaries) {
+    let size = 84
+    ctx.fillStyle = '#fff'
+    do {
+      ctx.font = `500 ${size}px ${FONT}`
+      tracking(ctx, -size * 0.04)
+      size -= 4
+    } while (ctx.measureText(name).width > iw && size > 40)
+    ctx.fillText(fit(ctx, name, iw), ix - 3, LIMB_Y + 152)
 
-  tracking(ctx, 0)
-  ctx.fillStyle = 'rgba(255,255,255,0.6)'
-  ctx.font = `500 26px ${FONT}`
-  ctx.fillText(starsLabel(day.entries.length), ix, LIMB_Y + 200)
-
-  const brightest = day.entries.find((e) => e.id === day.brightestId)
-  const list = brightest ? [brightest, ...ordered.filter((e) => e !== brightest)] : ordered
-  let y = LIMB_Y + 272
-  for (const e of list.slice(0, 4)) {
-    // пилюля со временем в цвете своего часа
-    ctx.fillStyle = dayColor(e.minutes)
-    ctx.beginPath()
-    ctx.roundRect(ix, y - 34, 118, 48, 24)
-    ctx.fill()
-    ctx.fillStyle = BLACK
-    ctx.font = `600 25px ${FONT}`
-    ctx.textAlign = 'center'
-    ctx.fillText(formatMinutes(e.minutes), ix + 59, y - 1)
-    ctx.textAlign = 'left'
-    ctx.fillStyle = '#f4f4f2'
-    ctx.font = `500 32px ${FONT}`
-    tracking(ctx, -0.8)
-    ctx.fillText(fit(ctx, e.text, iw - 140), ix + 140, y + 1)
     tracking(ctx, 0)
-    y += 66
+    ctx.fillStyle = 'rgba(255,255,255,0.6)'
+    ctx.font = `500 26px ${FONT}`
+    ctx.fillText(starsLabel(day.entries.length), ix, LIMB_Y + 200)
+  } else {
+    tracking(ctx, 0)
+    let size = 82
+    ctx.font = `${size}px Georgia, serif`
+    const measure = (line: string) => ctx.measureText(line).width
+    let lines = wrapExportText(name, iw, measure)
+    while (lines.length > 3) {
+      size -= 4
+      ctx.font = `${size}px Georgia, serif`
+      lines = wrapExportText(name, iw, measure)
+    }
+    ctx.fillStyle = '#f3f1fa'
+    lines.forEach((line, i) => ctx.fillText(line, ix - 2, 985 + i * (size + 7)))
+    ctx.fillStyle = '#c3cbe24d'
+    ctx.fillRect(ix, 1213, iw, 1)
+    ctx.fillStyle = '#b0b8ce'
+    ctx.font = `500 24px ${FONT}`
+    ctx.fillText(starsLabel(day.entries.length), ix, 1264)
+    ctx.textAlign = 'right'
+    ctx.fillText(tr('Дневник', 'Күнделік', 'Journal'), W - ix, 1264)
+    ctx.textAlign = 'left'
+  }
+
+  if (includeSummaries) {
+    const brightest = day.entries.find((e) => e.id === day.brightestId)
+    const list = brightest ? [brightest, ...ordered.filter((e) => e !== brightest)] : ordered
+    let y = LIMB_Y + 272
+    for (const e of list.slice(0, 4)) {
+      // пилюля со временем в цвете своего часа
+      ctx.fillStyle = dayColor(e.minutes)
+      ctx.beginPath()
+      ctx.roundRect(ix, y - 34, 118, 48, 24)
+      ctx.fill()
+      ctx.fillStyle = BLACK
+      ctx.font = `600 25px ${FONT}`
+      ctx.textAlign = 'center'
+      ctx.fillText(formatMinutes(e.minutes), ix + 59, y - 1)
+      ctx.textAlign = 'left'
+      ctx.fillStyle = '#f4f4f2'
+      ctx.font = `500 32px ${FONT}`
+      tracking(ctx, -0.8)
+      ctx.fillText(fit(ctx, entryLabel(e), iw - 140), ix + 140, y + 1)
+      tracking(ctx, 0)
+      y += 66
+    }
+    if (list.length > 4) {
+      ctx.fillStyle = '#c8c6ce'
+      ctx.font = `500 23px ${FONT}`
+      ctx.fillText(`+ ${starsLabel(list.length - 4)} · ${tr('Весь день в PDF', 'Толық күн PDF форматында', 'Full day in PDF')}`, ix, H - 25)
+    }
   }
 
   // Лёгкое зерно, чтобы у открытки был характер вещи
@@ -230,19 +267,27 @@ export async function renderCard(day: Day): Promise<Blob> {
   ctx.drawImage(grain, 0, 0, W, H)
   ctx.imageSmoothingEnabled = true
 
-  return await new Promise<Blob>((resolve, reject) =>
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Не удалось создать изображение'))), 'image/png'),
-  )
+  return canvas
 }
 
-export async function downloadCard(day: Day) {
-  const blob = await renderCard(day)
+export function canvasBlob(canvas: HTMLCanvasElement, type: 'image/png' | 'image/jpeg'): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Could not encode the image')), type, 0.9)
+  })
+}
+
+export function downloadFile(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = `nebo-${day.date}.png`
+  a.download = filename
   document.body.appendChild(a)
   a.click()
   a.remove()
   setTimeout(() => URL.revokeObjectURL(url), 2000)
+}
+
+export async function downloadCard(day: Day) {
+  const canvas = await renderCardCanvas(day)
+  downloadFile(await canvasBlob(canvas, 'image/png'), `nebo-${day.date}.png`)
 }
