@@ -3,7 +3,7 @@ import { partLabel, tr } from '../lib/i18n'
 import { useEffect, useRef } from 'react'
 import { createEarth, project, subsolar } from '../lib/globe'
 import { formatMinutes } from '../lib/parseTime'
-import type { Place } from '../lib/place'
+import { placeName, type Place } from '../lib/place'
 import { dayColor, partOf, seeded } from '../lib/skyArt'
 import { createBody, createRing, loadSpace, type Body, type SpaceAssets } from '../lib/space'
 
@@ -662,7 +662,7 @@ export function Cosmos({ width, height, place, leaving, onArrive }: Props) {
               ctx.textAlign = 'left'
               ctx.textBaseline = 'alphabetic'
               ctx.font = '600 14px "Golos Text", sans-serif'
-              ctx.fillText(`${tr('Ты здесь', 'Сен осындасың', 'You are here')} · ${place.name}`, lx, ly)
+              ctx.fillText(`${tr('Ты здесь', 'Сен осындасың', 'You are here')} · ${placeName(place.name)}`, lx, ly)
               ctx.font = '500 12px "Golos Text", sans-serif'
               ctx.fillStyle = dayColor(localNow)
               ctx.fillText(`${formatMinutes(localNow)}, ${partLabel(partOf(localNow).key).toLowerCase()}`, lx, ly + 17)

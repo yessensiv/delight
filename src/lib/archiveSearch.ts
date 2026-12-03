@@ -1,5 +1,7 @@
+import { LANGS } from './i18n'
 import { constellationOrder } from './layout'
 import { formatMinutes } from './parseTime'
+import { placeName } from './place'
 import { humanDate, type Day, type Entry } from './storage'
 
 export interface ArchiveMatch {
@@ -24,7 +26,9 @@ export function searchArchive(days: Day[], query: string): ArchiveMatch[] {
 
   for (const day of days) {
     const numericDate = day.date.split('-').reverse().join('.')
-    const metadata = normalize([day.name, day.place?.name, day.date, numericDate, humanDate(day.date)].join(' '))
+    const city = day.place?.name
+    const cityNames = city ? LANGS.map(lang => placeName(city, lang)).join(' ') : ''
+    const metadata = normalize([day.name, cityNames, day.date, numericDate, humanDate(day.date)].join(' '))
     const remaining = words.filter((word) => !containsTerm(metadata, word))
     const entries = day.entries.filter((entry) => {
       if (!remaining.length) return true

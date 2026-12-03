@@ -8,7 +8,7 @@ import { ManageEntries } from './components/ManageEntries'
 import { pulseField } from './components/Field'
 import { Cosmos } from './components/Cosmos'
 import { Intro, INTRO_OUT } from './components/Intro'
-import { guessPlace } from './lib/place'
+import { guessPlace, placeName } from './lib/place'
 import { MiniEarth } from './components/MiniEarth'
 import { FLIGHT, Sky, TRAVEL } from './components/Sky'
 import { StarCard } from './components/StarCard'
@@ -118,7 +118,7 @@ function Grain() {
 }
 
 export default function App() {
-  useLang()
+  const lang = useLang()
   const { w, h } = useViewport()
   const reduce = useReducedMotion()
   const [clock, setClock] = useState(() => new Date())
@@ -155,6 +155,7 @@ export default function App() {
   const ready = phase === 'ready'
   const [arrived, setArrived] = useState(false)
   const place = useMemo(() => guessPlace(), [])
+  const cityName = placeName(place.name, lang)
   const inputRef = useRef<HTMLInputElement>(null)
   const nameRef = useRef<HTMLInputElement>(null)
   const topRef = useRef<HTMLElement>(null)
@@ -515,7 +516,7 @@ export default function App() {
       <Grain />
 
       <AnimatePresence>
-        {phase === 'intro' && arrived && <Intro date={today} place={place.name} count={sky[today]?.entries.length ?? 0} onOpen={openSky} />}
+        {phase === 'intro' && arrived && <Intro date={today} place={cityName} count={sky[today]?.entries.length ?? 0} onOpen={openSky} />}
       </AnimatePresence>
 
       {ready && (
@@ -580,9 +581,9 @@ export default function App() {
             </button>
           )}
           <LangSwitch />
-          <button className="btn btn-ghost btn-earth" onClick={replayFlight} aria-label={place.name} title={tr('Посмотреть перелёт от галактики к твоему городу заново', 'Галактикадан қалаңа дейінгі ұшуды қайта көру', 'Watch the flight from the galaxy to your city again')}>
+          <button className="btn btn-ghost btn-earth" onClick={replayFlight} aria-label={cityName} title={tr('Посмотреть перелёт от галактики к твоему городу заново', 'Галактикадан қалаңа дейінгі ұшуды қайта көру', 'Watch the flight from the galaxy to your city again')}>
             <MiniEarth place={place} />
-            <span>{place.name}</span>
+            <span>{cityName}</span>
           </button>
           <button
             className="icon-btn"

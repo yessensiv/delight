@@ -1,10 +1,43 @@
 // Город без GPS и без интернета: определяем по часовому поясу браузера.
 // Браузер не спрашивает разрешений, а точности до города хватает для глобуса.
 
+import { getLang, tr, type Lang } from './i18n'
+
 export interface Place {
   name: string
   lat: number
   lon: number
+}
+
+const LOCALIZED_NAMES = new Map<string, readonly [string, string]>([
+  ['Астана', ['Астана', 'Astana']],
+  ['Алматы', ['Алматы', 'Almaty']],
+  ['Бишкек', ['Бішкек', 'Bishkek']],
+  ['Ташкент', ['Ташкент', 'Tashkent']],
+  ['Самарканд', ['Самарқанд', 'Samarkand']],
+  ['Душанбе', ['Душанбе', 'Dushanbe']],
+  ['Ашхабад', ['Ашғабат', 'Ashgabat']],
+  ['Новосибирск', ['Новосібір', 'Novosibirsk']],
+  ['Омск', ['Омбы', 'Omsk']],
+  ['Екатеринбург', ['Екатеринбург', 'Yekaterinburg']],
+  ['Москва', ['Мәскеу', 'Moscow']],
+  ['Стамбул', ['Ыстанбұл', 'Istanbul']],
+  ['Дубай', ['Дубай', 'Dubai']],
+  ['Сеул', ['Сеул', 'Seoul']],
+  ['Токио', ['Токио', 'Tokyo']],
+  ['Шанхай', ['Шанхай', 'Shanghai']],
+  ['Лондон', ['Лондон', 'London']],
+  ['Берлин', ['Берлин', 'Berlin']],
+  ['Париж', ['Париж', 'Paris']],
+  ['Нью-Йорк', ['Нью-Йорк', 'New York']],
+  ['Лос-Анджелес', ['Лос-Анджелес', 'Los Angeles']],
+  ['Твой город', ['Қалаң', 'Your city']],
+])
+
+export function placeName(name: string, lang: Lang = getLang()): string {
+  const translated = LOCALIZED_NAMES.get(name)
+  if (!translated) return name
+  return tr(name, translated[0], translated[1], lang)
 }
 
 const ASTANA: Place = { name: 'Астана', lat: 51.17, lon: 71.45 }

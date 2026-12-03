@@ -11,6 +11,11 @@ const days: Day[] = [
 ]
 
 describe('searchArchive', () => {
+  it('finds saved places by either the original or localized name', () => {
+    expect(searchArchive(days, 'Almaty')[0]?.day).toBe(days[0])
+    expect(searchArchive(days, 'Алматы')[0]?.day).toBe(days[0])
+  })
+
   it('finds the original entry across saved days and ignores case and ё', () => {
     expect(searchArchive(days, '   елКОй   АЛМАТЫ  ')).toEqual([{ day: days[0], entries: [morning] }])
     expect(searchArchive(days, 'поезд').map(({ entries }) => entries[0].id)).toEqual(['train', 'station'])

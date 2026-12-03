@@ -5,6 +5,7 @@ import { searchArchive } from '../lib/archiveSearch'
 import { createEarth, project, subsolar } from '../lib/globe'
 import { constellationOrder, layoutStars, skyBounds } from '../lib/layout'
 import { formatMinutes } from '../lib/parseTime'
+import { placeName } from '../lib/place'
 import { dayColor, starRadius } from '../lib/skyArt'
 import { paintMilkyWay, paintStar } from '../lib/skyPaint'
 import { loadSpace } from '../lib/space'
@@ -79,6 +80,7 @@ function MiniSky({ day }: { day: Day }) {
 
 /** Глобус архива: где записаны дни. Повёрнут к городу, где дней больше всего. */
 function MiniGlobe({ days }: { days: Day[] }) {
+  const lang = useLang()
   const ref = useRef<HTMLCanvasElement>(null)
   const places = useMemo(() => {
     const byName = new Map<string, { name: string; lat: number; lon: number; count: number }>()
@@ -128,16 +130,16 @@ function MiniGlobe({ days }: { days: Day[] }) {
       ctx.beginPath()
       ctx.arc(x, y, 8, 0, Math.PI * 2)
       ctx.stroke()
-      ctx.fillText(`${pl.name} · ${dayCount(pl.count)}`, x + 13, y)
+      ctx.fillText(`${placeName(pl.name, lang)} · ${dayCount(pl.count)}`, x + 13, y)
     }
-  }, [places])
+  }, [places, lang])
 
   if (!places.length) return null
   return (
     <figure className="archive-globe">
       <canvas ref={ref} style={{ width: '100%', aspectRatio: '360 / 210' }} aria-hidden />
       <figcaption>
-        {places.map((p) => `${p.name}: ${dayCount(p.count)}`).join(', ')}
+        {places.map((p) => `${placeName(p.name, lang)}: ${dayCount(p.count)}`).join(', ')}
       </figcaption>
     </figure>
   )
@@ -155,7 +157,7 @@ interface Props {
 }
 
 export function Archive({ sky, current, onOpen, onClose }: Props) {
-  useLang()
+  const lang = useLang()
   const days = useMemo(() => Object.values(sky)
     .filter((d) => d.entries.length)
     .sort((a, z) => z.date.localeCompare(a.date)), [sky])
@@ -246,7 +248,7 @@ export function Archive({ sky, current, onOpen, onClose }: Props) {
                 {results.map(({ day, entries }) => (
                   <section key={day.date} aria-labelledby={`match-${day.date}`}>
                     <h3 id={`match-${day.date}`}>{day.name || tr('Без имени', 'Атаусыз', 'Unnamed')}</h3>
-                    <p className="archive-search-date"><time dateTime={day.date}>{fullDate.format(keyToDate(day.date))}</time>{day.place && ` · ${day.place.name}`}</p>
+                    <p className="archive-search-date"><time dateTime={day.date}>{fullDate.format(keyToDate(day.date))}</time>{day.place && ` · ${placeName(day.place.name, lang)}`}</p>
                     <ul>
                       {entries.map((entry) => (
                         <li key={entry.id}>
@@ -272,7 +274,7 @@ export function Archive({ sky, current, onOpen, onClose }: Props) {
                         <span className="archive-name">{d.name || tr('Без имени', 'Атаусыз', 'Unnamed')}</span>
                         <span className="archive-meta">
                           {humanDate(d.date)}, {starsLabel(d.entries.length)}
-                          {d.place && `, ${d.place.name}`}
+                          {d.place && `, ${placeName(d.place.name, lang)}`}
                         </span>
                       </button>
                     </li>

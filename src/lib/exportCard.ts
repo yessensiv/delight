@@ -3,6 +3,7 @@
 // Горизонт Земли на открытке работает шкалой суток: он окрашен цветами дня слева направо.
 
 import { tr } from './i18n'
+import { placeName } from './place'
 import { constellationOrder, layoutStars, skyBounds } from './layout'
 import { formatMinutes } from './parseTime'
 import { DAY_GRADIENT, dayColor, fieldParticles, HOUR_TICKS, nebula, starRadius } from './skyArt'
@@ -166,7 +167,7 @@ export async function renderCard(day: Day): Promise<Blob> {
   ctx.fillText(humanDate(day.date, ''), pad, 132)
   if (day.place) {
     ctx.textAlign = 'right'
-    ctx.fillText(day.place.name, W - pad, 92)
+    ctx.fillText(placeName(day.place.name), W - pad, 92)
     ctx.textAlign = 'left'
   }
 
