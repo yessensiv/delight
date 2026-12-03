@@ -3,7 +3,9 @@ import { partLabel, tr, useLang } from '../lib/i18n'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Point } from '../lib/layout'
 import { dayColor, partOf, starPath } from '../lib/skyArt'
-import { MAX_TEXT, type Entry } from '../lib/storage'
+import { entryLabel, MAX_ENTRY_TEXT, type Entry } from '../lib/storage'
+import { EntryText } from './EntryText'
+import { MemoryPhoto, PhotoPicker } from './MemoryPhoto'
 import { TimePicker } from './TimePicker'
 
 interface Props {
@@ -16,16 +18,23 @@ interface Props {
   onMakeBrightest: () => void
   onDelete: () => void
   onChangeTime: (minutes: number) => void
-  onChangeText: (text: string) => Promise<boolean>
+  onSave: (text: string, photo?: File | null) => Promise<boolean>
+}
+
+interface Draft {
+  text: string
+  photo: File | string | null
+  photoChanged: boolean
 }
 
 const CARD_W = 320
 
-export function StarCard({ entry, point, width, height, isBrightest, onClose, onMakeBrightest, onDelete, onChangeTime, onChangeText }: Props) {
+export function StarCard({ entry, point, width, height, isBrightest, onClose, onMakeBrightest, onDelete, onChangeTime, onSave }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const editButton = useRef<HTMLButtonElement>(null)
   const restoreEditFocus = useRef(false)
-  const [draft, setDraft] = useState<string | null>(null)
+  const [draft, setDraft] = useState<Draft | null>(null)
+  const [cardHeight, setCardHeight] = useState(300)
   const [saving, setSaving] = useState(false)
   const [editFailed, setEditFailed] = useState(false)
   useLang()
@@ -40,23 +49,35 @@ export function StarCard({ entry, point, width, height, isBrightest, onClose, on
     }
   }, [draft])
 
+  useLayoutEffect(() => {
+    const card = ref.current
+    if (!card) return
+    const measure = () => setCardHeight(card.offsetHeight)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(card)
+    return () => observer.disconnect()
+  }, [])
+
   function finishEditing() {
     restoreEditFocus.current = true
     setDraft(null)
     setEditFailed(false)
   }
 
-  async function saveText() {
-    const text = draft?.trim()
-    if (!text || saving) return
-    if (text === entry.text) {
+  async function saveEntry() {
+    if (!draft || saving) return
+    const text = draft.text.trim().slice(0, MAX_ENTRY_TEXT)
+    if (!text && !draft.photo) return
+    if (text === entry.text && !draft.photoChanged) {
       finishEditing()
       return
     }
 
     setSaving(true)
     try {
-      if (await onChangeText(text)) finishEditing()
+      const photo = draft.photoChanged && typeof draft.photo !== 'string' ? draft.photo : undefined
+      if (await onSave(text, photo)) finishEditing()
       else setEditFailed(true)
     } catch {
       setEditFailed(true)
@@ -87,7 +108,7 @@ export function StarCard({ entry, point, width, height, isBrightest, onClose, on
     : {
         left: Math.max(12, Math.min(width - CARD_W - 12, onRight ? point.x + 26 : point.x - 26 - CARD_W)),
         width: CARD_W,
-        top: Math.max(8, Math.min(Math.max(16, point.y - 44), height - 300)),
+        top: Math.max(8, Math.min(Math.max(16, point.y - 44), height - Math.max(300, cardHeight + 8))),
         // Карточка раскрывается от звезды, которая её вызвала
         transformOrigin: `${onRight ? 'left' : 'right'} 44px`,
       }
@@ -139,21 +160,34 @@ export function StarCard({ entry, point, width, height, isBrightest, onClose, on
           }}
           onSubmit={event => {
             event.preventDefault()
-            void saveText()
+            void saveEntry()
           }}
         >
           <textarea
             autoFocus
             aria-label={tr('Текст записи', 'Жазба мәтіні', 'Entry text')}
-            value={draft}
+            value={draft.text}
             onChange={event => {
-              setDraft(event.target.value)
+              const text = event.target.value
+              setDraft(current => current && { ...current, text })
               setEditFailed(false)
             }}
-            maxLength={MAX_TEXT}
-            rows={4}
+            maxLength={MAX_ENTRY_TEXT}
+            rows={7}
             readOnly={saving}
           />
+          <div className="star-card-editor-tools">
+            <PhotoPicker
+              value={draft.photo}
+              onChange={photo => {
+                setDraft(current => current && { ...current, photo, photoChanged: true })
+                setEditFailed(false)
+              }}
+              disabled={saving}
+              showLabel
+            />
+            <span className="star-card-editor-count">{draft.text.length} / {MAX_ENTRY_TEXT}</span>
+          </div>
           {editFailed && (
             <p className="star-card-editor-error" role="alert">
               {tr('Не удалось сохранить запись. Попробуй ещё раз.', 'Жазба сақталмады. Қайта көр.', 'Could not save the entry. Try again.')}
@@ -163,7 +197,7 @@ export function StarCard({ entry, point, width, height, isBrightest, onClose, on
             <button type="button" className="btn btn-ghost" disabled={saving} onClick={finishEditing}>
               {tr('Отмена', 'Бас тарту', 'Cancel')}
             </button>
-            <button type="submit" className="btn btn-dark" disabled={saving || !draft.trim()}>
+            <button type="submit" className="btn btn-dark" disabled={saving || (!draft.text.trim() && !draft.photo)}>
               {tr('Сохранить', 'Сақтау', 'Save')}
             </button>
           </div>
@@ -171,20 +205,21 @@ export function StarCard({ entry, point, width, height, isBrightest, onClose, on
       ) : (
         <>
           <div className="star-card-message">
-            <p className="star-card-text">{entry.text}</p>
+            <EntryText text={entryLabel(entry)} minutes={entry.minutes} />
             <button
               ref={editButton}
               type="button"
               className="icon-btn star-card-edit"
               aria-label={editLabel}
               title={editLabel}
-              onClick={() => setDraft(entry.text)}
+              onClick={() => setDraft({ text: entry.text, photo: entry.photoId ?? null, photoChanged: false })}
             >
               <svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="m11.9 5.1 3 3M4 16l3.6-.8 8.1-8.1a2.1 2.1 0 0 0-3-3L4.8 12.4 4 16Z" />
               </svg>
             </button>
           </div>
+          {entry.photoId && <MemoryPhoto photoId={entry.photoId} />}
           <dl className="rows">
             <div className="row">
               <dt>{tr('Время', 'Уақыт', 'Time')}</dt>

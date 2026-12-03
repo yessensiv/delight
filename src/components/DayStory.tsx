@@ -3,7 +3,7 @@ import { partLabel, tr, useLang } from '../lib/i18n'
 import { constellationOrder } from '../lib/layout'
 import { formatMinutes } from '../lib/parseTime'
 import { dayColor, partOf } from '../lib/skyArt'
-import type { Day } from '../lib/storage'
+import { entryLabel, type Day } from '../lib/storage'
 import './DayStory.css'
 
 interface DayStoryProps {
@@ -72,7 +72,7 @@ export function DayStory({ day, activeId, panel, onSelect, onClose }: DayStoryPr
 
       <div aria-atomic="true" aria-live="polite" className="day-story__reading">
         <time dateTime={time}>{time}</time>
-        <p key={entry.id}>{entry.text}</p>
+        <p key={entry.id}>{entryLabel(entry)}</p>
       </div>
 
       {total > 1 && (

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { AXIS_OFFSET, constellationOrder, timeToUnit, type Bounds, type Point } from '../lib/layout'
 import { formatMinutes } from '../lib/parseTime'
 import { DAY_GRADIENT, dayColor, HOUR_TICKS, starPath, starRadius } from '../lib/skyArt'
-import type { Day, Entry } from '../lib/storage'
+import { entryLabel, entrySnippet, type Day, type Entry } from '../lib/storage'
 import { Field } from './Field'
 import './skyLabels.css'
 
@@ -421,7 +421,7 @@ export function Sky({ day, width, height, bounds: b, positions, selectedId, read
                 }}
                 role="button"
                 tabIndex={touring ? -1 : 0}
-                aria-label={`${formatMinutes(e.minutes)}: ${e.text}${bright ? tr(' (главная звезда дня)', ' (күннің басты жұлдызы)', ' (main star of the day)') : ''}`}
+                aria-label={`${formatMinutes(e.minutes)}: ${entrySnippet(e)}${bright ? tr(' (главная звезда дня)', ' (күннің басты жұлдызы)', ' (main star of the day)') : ''}`}
                 onClick={() => {
                   if (touring) return
                   if (skipClick.current) {
@@ -456,7 +456,7 @@ export function Sky({ day, width, height, bounds: b, positions, selectedId, read
               </text>
               {label && (
                 <foreignObject className="sky-preview" x={label.x - p.x} y={label.y - p.y} width={label.w} height={label.h} aria-hidden>
-                  <span>{e.text}</span>
+                  <span>{entryLabel(e)}</span>
                 </foreignObject>
               )}
             </motion.g>

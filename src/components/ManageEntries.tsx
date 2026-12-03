@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { tr } from '../lib/i18n'
 import { formatMinutes } from '../lib/parseTime'
 import { dayColor } from '../lib/skyArt'
-import type { Entry } from '../lib/storage'
+import { entryLabel, type Entry } from '../lib/storage'
 import './ManageEntries.css'
 
 interface Props {
@@ -97,7 +97,7 @@ export function ManageEntries({ entries, dateLabel, onClose, onDelete }: Props) 
               <input className="sr-only" type="checkbox" checked={selected.has(entry.id)} disabled={confirming} onChange={event => toggle(entry.id, event.target.checked)} />
               <span className="manage-entries__mark" aria-hidden="true" />
               <time dateTime={formatMinutes(entry.minutes)}>{formatMinutes(entry.minutes)}</time>
-              <span className="manage-entries__text">{entry.text}</span>
+              <span className="manage-entries__text entry-excerpt">{entryLabel(entry)}</span>
             </label>
           </li>
         ))}

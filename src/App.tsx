@@ -5,6 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { Archive } from './components/Archive'
 import { DayStory } from './components/DayStory'
 import { ManageEntries } from './components/ManageEntries'
+import { PhotoPicker } from './components/MemoryPhoto'
 import { pulseField } from './components/Field'
 import { Cosmos } from './components/Cosmos'
 import { Intro, INTRO_OUT } from './components/Intro'
@@ -15,6 +16,7 @@ import { StarCard } from './components/StarCard'
 import { chime, playMelody } from './lib/audio'
 import { downloadCard } from './lib/exportCard'
 import { constellationOrder, layoutStars, skyBounds } from './lib/layout'
+import { discardUnusedPhotos, saveMemoryPhoto } from './lib/memoryPhotos'
 import { formatMinutes, parseTime } from './lib/parseTime'
 import { DAY_GRADIENT_CSS, dayColor, partOf } from './lib/skyArt'
 import { useSky } from './lib/useSky'
@@ -22,6 +24,7 @@ import './dayActions.css'
 import {
   dateKey,
   emptyDay,
+  entryLabel,
   humanDate,
   MAX_STARS,
   MAX_TEXT,
@@ -129,6 +132,11 @@ export default function App() {
   const viewDate = archivedDate ?? today
   const previousToday = useRef(today)
   const [text, setText] = useState('')
+  const [photoDrafts, setPhotoDrafts] = useState<Record<string, File>>({})
+  const [savingPhoto, setSavingPhoto] = useState(false)
+  const photoDraft = photoDrafts[viewDate] ?? null
+  const currentView = useRef(viewDate)
+  useLayoutEffect(() => { currentView.current = viewDate }, [viewDate])
   const drafts = useRef(new Map<string, string>())
   const [error, setError] = useState<string | null>(null)
   const [composerRef, animateComposer] = useAnimate<HTMLFormElement>()
@@ -262,13 +270,59 @@ export default function App() {
     [persistDay, viewDate],
   )
 
-  function deleteEntries(ids: ReadonlySet<string>) {
-    return updateDay(d => ({ ...d, entries: d.entries.filter(entry => !ids.has(entry.id)) }))
+  async function deleteEntries(ids: ReadonlySet<string>) {
+    const removedPhotos: string[] = []
+    const updated = await updateDay(d => ({
+      ...d,
+      entries: d.entries.filter(entry => {
+        if (!ids.has(entry.id)) return true
+        if (entry.photoId) removedPhotos.push(entry.photoId)
+        return false
+      }),
+    }))
+    if (updated) void discardUnusedPhotos(removedPhotos)
+    return updated
+  }
+
+  function setPhotoDraft(file: File | null) {
+    setPhotoDrafts(current => {
+      const next = { ...current }
+      if (file) next[viewDate] = file
+      else delete next[viewDate]
+      return next
+    })
+    setError(null)
+  }
+
+  async function editEntry(id: string, text: string, photo: File | null | undefined) {
+    const newPhotoId = photo ? await saveMemoryPhoto(photo) : undefined
+    let unusedPhotoId = newPhotoId
+    let applied = false
+    let previousPhotoId: string | undefined
+    try {
+      const saved = await updateDay(d => ({
+        ...d,
+        entries: d.entries.map(entry => {
+          if (entry.id !== id) return entry
+          const photoId = photo === undefined ? entry.photoId : newPhotoId
+          if (!text && !photoId) return entry
+          applied = true
+          if (entry.photoId !== photoId) previousPhotoId = entry.photoId
+          return { ...entry, text, photoId }
+        }),
+      }))
+      if (!saved || !applied) return false
+      unusedPhotoId = previousPhotoId
+      return true
+    } finally {
+      if (unusedPhotoId) void discardUnusedPhotos([unusedPhotoId])
+    }
   }
 
   // Предпросмотр: куда встанет звезда, пока человек печатает
   const trimmed = text.trim()
-  const parsed = useMemo(() => (trimmed && !reading ? parseTime(trimmed, clock) : null), [trimmed, reading, clock])
+  const hasDraft = Boolean(trimmed || photoDraft)
+  const parsed = useMemo(() => (hasDraft && !reading ? parseTime(trimmed, clock) : null), [hasDraft, trimmed, reading, clock])
 
   const layoutEntries = useMemo(() => {
     const base = day.entries.map((e) => ({ id: e.id, text: e.text, minutes: e.minutes }))
@@ -322,8 +376,8 @@ export default function App() {
   async function submit(e?: React.FormEvent) {
     e?.preventDefault()
     if (submitting.current) return
-    if (!trimmed) {
-      setError(tr('Напиши хотя бы пару слов о том, что было', 'Не болғаны туралы кемінде бір-екі сөз жаз', 'Write at least a couple of words about what happened'))
+    if (!hasDraft) {
+      setError(tr('Напиши пару слов или прикрепи фото.', 'Бір-екі сөз жаз немесе фото тірке.', 'Write a few words or attach a photo.'))
       shakeComposer()
       inputRef.current?.focus()
       return
@@ -340,15 +394,38 @@ export default function App() {
     const entry: Entry = { id: newId(), text: trimmed.slice(0, MAX_TEXT), minutes: parseTime(trimmed, now).minutes, createdAt: now.getTime() }
     const p = ghost
     submitting.current = true
+    setSavingPhoto(Boolean(photoDraft))
+    let added = false
     try {
-      const added = await persistDay(date, (d) => ({ ...d, place: d.place ?? place, entries: [...d.entries, entry] }))
+      if (photoDraft) entry.photoId = await saveMemoryPhoto(photoDraft)
+      added = await persistDay(date, (d) => ({ ...d, place: d.place ?? place, entries: [...d.entries, entry] }))
       if (!added) {
+        if (currentView.current !== viewDate) return
         setError(tr(`В этом небе уже ${MAX_STARS} звезды. Текст остался в поле ввода.`, `Бұл аспанда ${MAX_STARS} жұлдыз бар. Мәтін енгізу жолағында қалды.`, `This sky already has ${MAX_STARS} stars. Your text is still in the field.`))
         shakeComposer()
         return
       }
+    } catch {
+      if (currentView.current === viewDate) {
+        setError(photoDraft
+          ? tr('Не удалось сохранить фото. Попробуй другое изображение.', 'Фото сақталмады. Басқа суретті таңда.', 'Could not save the photo. Try a different image.')
+          : tr('Не удалось сохранить запись. Попробуй ещё раз.', 'Жазба сақталмады. Қайта көр.', 'Could not save the entry. Try again.'))
+      }
+      return
     } finally {
+      if (!added && entry.photoId) void discardUnusedPhotos([entry.photoId])
       submitting.current = false
+      setSavingPhoto(false)
+    }
+    if (photoDraft) setPhotoDrafts(current => {
+      if (current[viewDate] !== photoDraft) return current
+      const next = { ...current }
+      delete next[viewDate]
+      return next
+    })
+    if (currentView.current !== viewDate && currentView.current !== date) {
+      if (drafts.current.get(viewDate) === text) drafts.current.delete(viewDate)
+      return
     }
     setText(current => current === text ? '' : current)
     setError(null)
@@ -565,7 +642,7 @@ export default function App() {
             </div>
           )}
           {count === 0 && !trimmed && (
-            <p className="lede">{tr('Запиши одной строкой, что запомнилось. Напишешь «утром» или «в 18:30», и звезда сама встанет на своё место.', 'Есте қалғанды бір жолмен жаз. «Таңертең» немесе «18:30-да» десең, жұлдыз өз орнына өзі тұрады.', 'Write what you remember in one line. Add “утром” or “в 18:30”, and the star finds its own place.')}</p>
+            <p className="lede">{tr('Запиши одной строкой, что запомнилось. Напишешь «утром» или «в 18:30», и звезда сама встанет на своё место.', 'Есте қалғанды бір жолмен жаз. «Таңертең» немесе «18:30-да» десең, жұлдыз өз орнына өзі тұрады.', 'Write a memory in one line. Try “A walk at 18:30” to place your star at that time.')}</p>
           )}
           {echo && !trimmed && (
             <p className="echo-note">
@@ -667,7 +744,7 @@ export default function App() {
           >
             <div className="tour-card" style={{ '--c': dayColor(capEntry.minutes) } as React.CSSProperties}>
               <span className="tour-time">{formatMinutes(capEntry.minutes)}</span>
-              {capEntry.text}
+              <span className="entry-excerpt">{entryLabel(capEntry)}</span>
             </div>
           </motion.div>
         )}
@@ -707,7 +784,7 @@ export default function App() {
               setSelectedId(null)
             }}
             onChangeTime={(m) => updateDay((d) => ({ ...d, entries: d.entries.map((e) => (e.id === selected.id ? { ...e, minutes: m } : e)) }))}
-            onChangeText={(text) => updateDay((d) => ({ ...d, entries: d.entries.map((e) => (e.id === selected.id ? { ...e, text } : e)) }))}
+            onSave={(text, photo) => editEntry(selected.id, text, photo)}
           />
         )}
       </AnimatePresence>
@@ -767,6 +844,7 @@ export default function App() {
               )}
 
               <form ref={composerRef} className={`composer${error ? ' has-error' : ''}`} onSubmit={submit}>
+                <PhotoPicker key={viewDate} value={photoDraft} onChange={setPhotoDraft} disabled={savingPhoto} />
                 <label htmlFor="entry" className="sr-only">
                   {tr('Что тебе запомнилось сегодня', 'Бүгін есіңде не қалды', 'What do you remember from today')}
                 </label>
@@ -784,7 +862,7 @@ export default function App() {
                   aria-describedby="entry-hint"
                   aria-invalid={!!error}
                 />
-                <button className="btn btn-star" type="submit">
+                <button className="btn btn-star" type="submit" disabled={savingPhoto}>
                   {tr('Зажечь', 'Жағу', 'Light it')}
                 </button>
               </form>

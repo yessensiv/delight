@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { emptyDay, MAX_STARS, SKY_KEY, type Day } from './storage'
+import { emptyDay, MAX_ENTRY_TEXT, MAX_STARS, SKY_KEY, type Day } from './storage'
 import { createSkyStore } from './useSky'
 
 const today = '2026-12-02'
@@ -23,6 +23,22 @@ describe('дневник в нескольких вкладках', () => {
     vi.stubGlobal('navigator', {})
   })
   afterEach(() => vi.unstubAllGlobals())
+
+  it('preserves a full entry with paragraph breaks and its photo after reloading', async () => {
+    const tab = createSkyStore()
+    const introduction = 'First paragraph.\n\n'
+    const text = introduction + 'x'.repeat(MAX_ENTRY_TEXT - introduction.length)
+    await tab.updateDay(today, day => ({
+      ...day,
+      entries: [{ ...star('long'), text, photoId: 'photo' }],
+    }))
+
+    expect(createSkyStore().getSnapshot().sky[today].entries[0]).toEqual({
+      ...star('long'),
+      text,
+      photoId: 'photo',
+    })
+  })
 
   it('читает старый формат, не перезаписывая его при открытии и синхронизации', () => {
     const stored = { [today]: { ...append('a')(emptyDay(today)), name: 'Длинный день' } }

@@ -933,6 +933,7 @@ input {
 .star-card-editor textarea {
   display: block;
   width: 100%;
+  max-height: min(40dvh, 220px);
   padding: 10px 12px;
   resize: none;
   border: 1px solid color-mix(in srgb, var(--c) 46%, #303036);

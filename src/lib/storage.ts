@@ -1,6 +1,6 @@
 // Хранение дней в localStorage. Без сервера и аккаунтов: всё остаётся на устройстве.
 
-import { getLang, intlDate, type Lang } from './i18n'
+import { getLang, intlDate, tr, type Lang } from './i18n'
 import { isPlace, type Place } from './place'
 
 export interface Entry {
@@ -8,6 +8,18 @@ export interface Entry {
   text: string
   minutes: number
   createdAt: number
+  photoId?: string
+}
+
+export function entryLabel(entry: Pick<Entry, 'text' | 'photoId'>): string {
+  return entry.text || (entry.photoId ? tr('Фото дня', 'Күн фотосы', 'Photo of the day') : '')
+}
+
+export function entrySnippet(entry: Pick<Entry, 'text' | 'photoId'>): string {
+  const text = entryLabel(entry)
+  if (text.length <= MAX_TEXT) return text
+  const characters = Array.from(text)
+  return characters.length <= MAX_TEXT ? text : characters.slice(0, MAX_TEXT).join('').trimEnd() + '…'
 }
 
 export interface Day {
@@ -24,6 +36,7 @@ export type Sky = Record<string, Day>
 
 export const SKY_KEY = 'nebo-dnya.v1'
 export const MAX_TEXT = 140
+export const MAX_ENTRY_TEXT = 5000
 export const MAX_STARS = 24
 
 export function dateKey(d: Date = new Date()): string {
