@@ -24,6 +24,18 @@ describe('дневник в нескольких вкладках', () => {
   })
   afterEach(() => vi.unstubAllGlobals())
 
+  it('saves the first memory for a past date without changing today', async () => {
+    const selectedDate = '2026-11-27'
+    const tab = createSkyStore()
+    await tab.updateDay(today, append('today'))
+    expect(tab.getSnapshot().sky[selectedDate]).toBeUndefined()
+
+    expect(await tab.updateDay(selectedDate, append('memory'))).toBe(true)
+    const { sky } = createSkyStore().getSnapshot()
+    expect(sky[selectedDate]).toEqual(append('memory')(emptyDay(selectedDate)))
+    expect(sky[today].entries).toEqual([star('today')])
+  })
+
   it('preserves a full entry with paragraph breaks and its photo after reloading', async () => {
     const tab = createSkyStore()
     const introduction = 'First paragraph.\n\n'

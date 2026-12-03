@@ -108,14 +108,18 @@
   font-variant-numeric: tabular-nums;
 }
 
+button.archive-calendar-day {
+  cursor: pointer;
+}
+
 .archive-calendar-day.has-entries {
   background: var(--paper-hi);
   color: var(--ink);
   font-weight: 600;
-  cursor: pointer;
 }
 
-.archive-calendar-day.has-entries:hover {
+button.archive-calendar-day:hover,
+.archive-calendar-day[aria-pressed='true'] {
   background: #ffffff14;
 }
 
@@ -123,9 +127,13 @@
   border-color: #ffffff64;
 }
 
-.archive-calendar-day.is-empty[aria-current='date'] {
-  border-color: #ffffff39;
+.archive-calendar-day[aria-current='date'] {
   color: var(--ink);
+  font-weight: 600;
+}
+
+.archive-calendar-day.is-future {
+  opacity: .5;
 }
 
 .archive-calendar-day-count {

@@ -1,7 +1,21 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { ArchiveCalendar } from '../components/ArchiveCalendar'
 import { describe, expect, it } from 'vitest'
 import { calendarMonth, shiftCalendarMonth } from './archiveCalendar'
 
 describe('archive calendar', () => {
+  it('renders an empty past date as a selectable day', () => {
+    const markup = renderToStaticMarkup(createElement(ArchiveCalendar, {
+      date: '2026-11-27',
+      today: '2026-12-03',
+      sky: {},
+      lang: 'en',
+      onChange: () => {},
+    }))
+    expect(markup).toMatch(/<button[^>]*aria-label="November 27, Friday"[^>]*aria-pressed="true"[^>]*><span>27<\/span><\/button>/)
+  })
+
   it('aligns the first day of a month to a Monday-first week', () => {
     const december = calendarMonth('2026-12-03')
     expect(december.leadingDays).toBe(1)

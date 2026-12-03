@@ -10,7 +10,7 @@ import { placeName } from '../lib/place'
 import { dayColor, starRadius } from '../lib/skyArt'
 import { paintMilkyWay, paintStar } from '../lib/skyPaint'
 import { loadSpace } from '../lib/space'
-import { entryLabel, humanDate, keyToDate, plural, starsLabel, type Day, type Sky } from '../lib/storage'
+import { dateKey, entryLabel, humanDate, keyToDate, plural, starsLabel, type Day, type Sky } from '../lib/storage'
 import './archiveSearch.css'
 
 // Миниатюра раскладывается на условном экране и показывает только область неба
@@ -188,9 +188,8 @@ export function Archive({ sky, current, onOpen, onClose }: Props) {
     .sort((a, z) => z.date.localeCompare(a.date)), [sky])
   const [view, setView] = useState<'list' | 'calendar'>('list')
   const [calendarDate, setCalendarDate] = useState(current)
-  const selectedDay = sky[calendarDate]?.entries.length
-    ? sky[calendarDate]
-    : days.find(day => day.date.startsWith(calendarDate.slice(0, 7)))
+  const today = dateKey()
+  const selectedDay = sky[calendarDate]?.entries.length ? sky[calendarDate] : undefined
   const [query, setQuery] = useState('')
   const searching = Boolean(query.trim())
   const results = useMemo(() => searchArchive(days, query), [days, query])
@@ -299,7 +298,7 @@ export function Archive({ sky, current, onOpen, onClose }: Props) {
           </div>
         ) : view === 'calendar' ? (
           <>
-            <ArchiveCalendar date={calendarDate} selected={selectedDay?.date} sky={sky} lang={lang} onChange={setCalendarDate} />
+            <ArchiveCalendar date={calendarDate} today={today} sky={sky} lang={lang} onChange={setCalendarDate} />
             {selectedDay ? (
               <ArchiveDayCard
                 day={selectedDay}
@@ -308,6 +307,11 @@ export function Archive({ sky, current, onOpen, onClose }: Props) {
                 onOpen={element => openAt(selectedDay.date, element)}
                 calendar
               />
+            ) : calendarDate <= today ? (
+              <button type="button" className="archive-item" onClick={event => openAt(calendarDate, event.currentTarget)}>
+                <time className="archive-name" dateTime={calendarDate}>{fullDate.format(keyToDate(calendarDate))}</time>
+                <span className="archive-calendar-open">{tr('Добавить запись', 'Жазба қосу', 'Add a memory', lang)} <span aria-hidden="true">↗</span></span>
+              </button>
             ) : (
               <p className="archive-empty">{tr('В этом месяце пока нет записей.', 'Бұл айда әзірге жазба жоқ.', 'No entries this month yet.')}</p>
             )}

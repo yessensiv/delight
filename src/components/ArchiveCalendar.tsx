@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react'
 import { calendarMonth, shiftCalendarMonth } from '../lib/archiveCalendar'
 import { intlDate, localeOf, tr, type Lang } from '../lib/i18n'
 import { dayColor } from '../lib/skyArt'
-import { dateKey, keyToDate, starsLabel, type Sky } from '../lib/storage'
+import { keyToDate, starsLabel, type Sky } from '../lib/storage'
 import './ArchiveCalendar.css'
 
 const weekdays: Record<Lang, readonly string[]> = {
@@ -13,16 +13,15 @@ const weekdays: Record<Lang, readonly string[]> = {
 
 interface Props {
   date: string
-  selected: string | undefined
+  today: string
   sky: Sky
   lang: Lang
   onChange: (date: string) => void
 }
 
-export function ArchiveCalendar({ date, selected, sky, lang, onChange }: Props) {
+export function ArchiveCalendar({ date, today, sky, lang, onChange }: Props) {
   const { first, leadingDays, dates } = calendarMonth(date)
   const monthLabel = new Intl.DateTimeFormat(localeOf(lang), { month: 'long', year: 'numeric' }).format(first)
-  const today = dateKey()
 
   return (
     <section className="archive-calendar" aria-label={tr('Календарь воспоминаний', 'Естелік күнтізбесі', 'Memory calendar', lang)}>
@@ -46,24 +45,25 @@ export function ArchiveCalendar({ date, selected, sky, lang, onChange }: Props) 
           const day = sky[key]
           const count = day?.entries.length ?? 0
           const isToday = key === today
-          if (!count) return (
-            <time key={key} dateTime={key} className="archive-calendar-day is-empty" aria-current={isToday ? 'date' : undefined}>{index + 1}</time>
+          if (!count && key > today) return (
+            <time key={key} dateTime={key} className="archive-calendar-day is-future">{index + 1}</time>
           )
 
-          const highlight = day.entries.find(entry => entry.id === day.brightestId) ?? day.entries[day.entries.length - 1]
+          const highlight = day?.entries.find(entry => entry.id === day.brightestId) ?? day?.entries.at(-1)
+          const dateLabel = intlDate(keyToDate(key), lang, true)
           return (
             <button
               key={key}
               type="button"
-              className="archive-calendar-day has-entries"
-              aria-label={`${intlDate(keyToDate(key), lang, true)}, ${starsLabel(count, lang)}`}
-              aria-pressed={key === selected}
+              className={`archive-calendar-day${count ? ' has-entries' : ''}`}
+              aria-label={count ? `${dateLabel}, ${starsLabel(count, lang)}` : dateLabel}
+              aria-pressed={key === date}
               aria-current={isToday ? 'date' : undefined}
-              style={{ '--calendar-day-color': dayColor(highlight.minutes) } as CSSProperties}
+              style={highlight ? { '--calendar-day-color': dayColor(highlight.minutes) } as CSSProperties : undefined}
               onClick={() => onChange(key)}
             >
               <span>{index + 1}</span>
-              <span className="archive-calendar-day-count" aria-hidden="true"><span>✦</span> {count}</span>
+              {count > 0 && <span className="archive-calendar-day-count" aria-hidden="true"><span>✦</span> {count}</span>}
             </button>
           )
         })}
