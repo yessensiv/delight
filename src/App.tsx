@@ -39,12 +39,30 @@ const GHOST_ID = '__ghost__'
 const SWAP = { type: 'spring', duration: 0.3, bounce: 0 } as const
 const MOVE = { type: 'spring', duration: 0.5, bounce: 0 } as const
 
+function viewportSize() {
+  const w = window.innerWidth
+  const layoutHeight = window.innerHeight
+  const visual = window.visualViewport
+  const h = w <= 640 && visual?.scale === 1
+    ? Math.min(layoutHeight, Math.round(visual.height))
+    : layoutHeight
+  return { w, h, keyboard: layoutHeight - h > 120 }
+}
+
 function useViewport() {
-  const [size, setSize] = useState(() => ({ w: window.innerWidth, h: window.innerHeight }))
+  const [size, setSize] = useState(viewportSize)
   useLayoutEffect(() => {
-    const on = () => setSize({ w: window.innerWidth, h: window.innerHeight })
-    window.addEventListener('resize', on)
-    return () => window.removeEventListener('resize', on)
+    const visual = window.visualViewport
+    const sync = () => {
+      const next = viewportSize()
+      setSize(current => current.w === next.w && current.h === next.h && current.keyboard === next.keyboard ? current : next)
+    }
+    window.addEventListener('resize', sync)
+    visual?.addEventListener('resize', sync)
+    return () => {
+      window.removeEventListener('resize', sync)
+      visual?.removeEventListener('resize', sync)
+    }
   }, [])
   return size
 }
@@ -122,7 +140,7 @@ function Grain() {
 
 export default function App() {
   const lang = useLang()
-  const { w, h } = useViewport()
+  const { w, h, keyboard } = useViewport()
   const reduce = useReducedMotion()
   const [clock, setClock] = useState(() => new Date())
   const today = dateKey(clock)
@@ -185,6 +203,7 @@ export default function App() {
     if (!ready || w > 640 || !top || !bottom) return
 
     const measure = () => {
+      if (!bottom.offsetHeight) return
       const headerBottom = top.offsetHeight
       const dockTop = bottom.offsetTop
       setSkyControls(current => current?.headerBottom === headerBottom && current.dockTop === dockTop
@@ -548,7 +567,13 @@ export default function App() {
   const ghostLabel = ghost ? { x: ghost.x > w - 170 ? ghost.x - 20 - 128 : ghost.x + 20, y: ghost.y - 15 } : null
 
   return (
-    <main className="app" data-focus={focus || undefined} data-tour={touring || undefined} style={{ '--now': dayColor(nowMinutes) } as React.CSSProperties}>
+    <main
+      className="app"
+      data-focus={focus || undefined}
+      data-tour={touring || undefined}
+      data-keyboard={keyboard || undefined}
+      style={{ '--now': dayColor(nowMinutes), '--viewport-height': `${h}px` } as React.CSSProperties}
+    >
       <motion.div
         key={viewDate}
         className="sky-wrap"
@@ -612,7 +637,7 @@ export default function App() {
         <div className="title-block">
           <p className="date">
             <span className="brand">{tr('Небо твоего дня', 'Күніңнің аспаны', 'Sky of your day')}</span>
-            {humanDate(viewDate, today)}
+            <span className="date-label">{humanDate(viewDate, today)}</span>
             {count > 0 && <span className="count">{starsLabel(count)}</span>}
           </p>
           {!showFinaleName && (
@@ -634,7 +659,9 @@ export default function App() {
             </div>
           )}
           {count === 0 && !trimmed && (
-            <p className="lede">{tr('Запиши одной строкой, что запомнилось. Напишешь «утром» или «в 18:30», и звезда сама встанет на своё место.', 'Есте қалғанды бір жолмен жаз. «Таңертең» немесе «18:30-да» десең, жұлдыз өз орнына өзі тұрады.', 'Write a memory in one line. Try “A walk at 18:30” to place your star at that time.')}</p>
+            <p className="lede">{w <= 640
+              ? tr('Добавь к записи «в 18:30», чтобы выбрать время звезды.', 'Жұлдыздың уақытын таңдау үшін жазбаға «18:30-да» деп қос.', 'Add “at 18:30” to set the time of your star.')
+              : tr('Запиши одной строкой, что запомнилось. Напишешь «утром» или «в 18:30», и звезда сама встанет на своё место.', 'Есте қалғанды бір жолмен жаз. «Таңертең» немесе «18:30-да» десең, жұлдыз өз орнына өзі тұрады.', 'Write a memory in one line. Try “A walk at 18:30” to place your star at that time.')}</p>
           )}
           {echo && !trimmed && (
             <p className="echo-note">
@@ -642,7 +669,7 @@ export default function App() {
             </p>
           )}
         </div>
-        <nav className="tools" aria-label={tr('Действия', 'Әрекеттер', 'Actions')} inert={focus || archiveOpen}>
+        <nav className="tools" data-archived={!isToday || undefined} aria-label={tr('Действия', 'Әрекеттер', 'Actions')} inert={focus || archiveOpen}>
           {!isToday && (
             <button className="btn btn-ghost compact-tool" onClick={() => openDay(today)} aria-label={tr('К сегодняшнему небу', 'Бүгінгі аспанға', 'Back to today’s sky')}>
               <svg className="compact-tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 6-6 6 6 6m-6-6h12" /></svg>
@@ -716,7 +743,7 @@ export default function App() {
               </motion.span>
             </AnimatePresence>
           </button>
-          <button className="btn btn-ghost compact-tool" onClick={() => setArchiveOpen(true)} aria-label={tr('Мои ночи', 'Түндерім', 'My nights')}>
+          <button className="btn btn-ghost compact-tool archive-tool" onClick={() => setArchiveOpen(true)} aria-label={tr('Мои ночи', 'Түндерім', 'My nights')}>
             <svg className="compact-tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h14v10H5zM4 5h16v4H4zm6 8h4" /></svg>
             <span className="compact-tool-label">{tr('Мои ночи', 'Түндерім', 'My nights')}</span>
           </button>
@@ -849,7 +876,13 @@ export default function App() {
                     setText(e.target.value)
                     if (error) setError(null)
                   }}
-                  placeholder={!isToday ? tr('Что запомнилось в этот день?', 'Бұл күні есіңде не қалды?', 'What do you remember from this day?') : count ? tr('Что ещё было сегодня?', 'Бүгін тағы не болды?', 'What else happened today?') : tr('Что тебе запомнилось сегодня?', 'Бүгін есіңде не қалды?', 'What do you remember from today?')}
+                  placeholder={w <= 640
+                    ? tr('Запиши момент…', 'Сәтті жаз…', 'Save a moment…')
+                    : !isToday
+                      ? tr('Что запомнилось в этот день?', 'Бұл күні есіңде не қалды?', 'What do you remember from this day?')
+                      : count
+                        ? tr('Что ещё было сегодня?', 'Бүгін тағы не болды?', 'What else happened today?')
+                        : tr('Что тебе запомнилось сегодня?', 'Бүгін есіңде не қалды?', 'What do you remember from today?')}
                   autoComplete="off"
                   aria-describedby="entry-hint"
                   aria-invalid={!!error}
@@ -868,7 +901,9 @@ export default function App() {
                     : saveFailed
                       ? tr('Хранилище недоступно. Записи останутся только до закрытия вкладки.', 'Сақтау орны қолжетімсіз. Жазбалар бет жабылғанша ғана сақталады.', 'Storage is unavailable. Entries will last only until you close the tab.')
                       : count
-                        ? tr('Нажми на звезду, чтобы перечитать запись. Потяни её вбок, чтобы поменять время', 'Жазбаны қайта оқу үшін жұлдызды бас. Уақытын өзгерту үшін оны жанға тарт', 'Tap a star to reread the entry. Drag it sideways to change the time')
+                        ? w <= 640
+                          ? tr('Коснись звезды, чтобы открыть запись', 'Жазбаны ашу үшін жұлдызды бас', 'Tap a star to open its memory')
+                          : tr('Нажми на звезду, чтобы перечитать запись. Потяни её вбок, чтобы поменять время', 'Жазбаны қайта оқу үшін жұлдызды бас. Уақытын өзгерту үшін оны жанға тарт', 'Tap a star to reread the entry. Drag it sideways to change the time')
                         : tr('Слева утро, справа ночь', 'Сол жақта таң, оң жақта түн', 'Morning on the left, night on the right')}
                 {text.length > MAX_TEXT - 30 && !error && <span className="counter">{MAX_TEXT - text.length}</span>}
               </p>

@@ -152,8 +152,15 @@
   to { opacity: 1; transform: translateY(0); }
 }
 
+@media (max-width: 640px) {
+  .day-story {
+    width: calc(100% - var(--mobile-gutter) * 2);
+    bottom: var(--mobile-bottom);
+    padding-inline: 16px;
+  }
+}
+
 @media (max-width: 480px) {
-  .day-story { padding-inline: 16px; bottom: max(10px, env(safe-area-inset-bottom)); }
   .day-story__reading { grid-template-columns: 1fr; gap: 6px; padding-top: 0; }
 }
 

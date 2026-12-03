@@ -137,6 +137,17 @@
   color: #ffb7ae;
 }
 
+@media (max-width: 640px) {
+  .day-export {
+    max-height: calc(var(--viewport-height, 100dvh) - 32px);
+  }
+
+  .day-export-heading .icon-btn {
+    flex: 0 0 44px;
+    height: 44px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .day-export-option {
     transition: none;

@@ -158,3 +158,18 @@ button.archive-calendar-day:hover,
   font-size: 13px;
   font-weight: 500;
 }
+
+@media (max-width: 640px) {
+  .archive-calendar-day {
+    min-height: 42px;
+  }
+
+  .archive-calendar-arrow {
+    width: 42px;
+    height: 42px;
+  }
+
+  .archive-calendar-header {
+    grid-template-columns: 42px minmax(0, 1fr) 42px;
+  }
+}
